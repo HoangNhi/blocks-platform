@@ -376,8 +376,9 @@ FodyWeavers.xsd
 /.vs/
 /.agents/
 /.agents/skills/
-/.claude/
-/.claude/skills/
+/.claude/*
+# Project skills are versioned; the rest of .claude/ stays local.
+!/.claude/skills/
 /.codex/
 /.codex/skills/
 /.agent/skills/
