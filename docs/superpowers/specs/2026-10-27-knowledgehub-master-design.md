@@ -254,6 +254,40 @@ memorizing framework internals.
 Agents may delegate read-only exploration or review. They must not delegate
 product implementation under this workflow.
 
+### 9.1. Amendment 2026-11-29: Red Tests And Scaffold Levels
+
+Approved by the owner after the P03 retrospective. P03 shipped from a plan of
+complete code blocks the owner copied, so the product worked while little was
+learned. From P04 on:
+
+- **Red tests by the agent.** For each ticket, the agent and the owner first agree
+  the interface (endpoint, function or props, inputs, outputs, error codes). The
+  agent then writes tests that run red for the right reason. Tests exercise
+  behavior through public boundaries (HTTP endpoints, compiled SQL, rendered
+  components, hook return values), so they state the problem without fixing the
+  internal design. The agent annotates hard test techniques (mocks, deferred
+  promises, fake timers) in Vietnamese. One ticket at a time; never the whole
+  Part's tests up front. Test writing may be delegated to subagents.
+- **Product code by the owner.** The owner turns the tests green. The agent
+  explains, hints and reviews; it edits product code only on a new explicit
+  request for that one change, and first asks whether the change is a lesson
+  the owner wants to write.
+- **Scaffold level per ticket.** Each ticket names one level; the code it hands
+  over shrinks as a concept repeats:
+
+  | Level | Owner receives | Owner does |
+  | --- | --- | --- |
+  | 1. Worked example | Full code with "why" comments | Types it (no paste), answers 2–3 why-questions, breaks one line to see a test go red, restores it |
+  | 2. Completion | Skeleton with `TODO` lines and hints | Writes the `TODO` lines |
+  | 3. Signature | Names, parameters, return types, tests | Writes the bodies |
+  | 4. Tests only | Red tests and behavior description | Designs and writes everything |
+
+  A concept new to the owner starts at level 1; each later appearance moves up
+  at least one level. The owner may ask for a higher or lower level at any time.
+- **Learning evidence.** After each ticket the owner writes 2–3 sentences
+  explaining the flow or trade-off in their own words; the Part outcome
+  collects them (section 10).
+
 ## 10. Completion Evidence
 
 A part outcome records:

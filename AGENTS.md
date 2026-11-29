@@ -9,6 +9,12 @@
   code, restore removed services, upgrade dependencies, or rewrite configuration.
 - Check relevant decisions in `docs/superpowers/` when working on an area they cover.
   Historical task limits are not permanent repo-wide restrictions.
+- KnowledgeHub (`src/services/Blocks.KnowledgeHubService/`, `src/apps/Blocks.Web/src/features/knowledgehub/`)
+  is a learning project: the Developer writes its product code, the agent writes red
+  tests and scaffolded lessons. Follow master design §9
+  (`docs/superpowers/specs/2026-10-27-knowledgehub-master-design.md`); Parts run
+  through `/knowledgehub-part`. This overrides the delegation rules below for
+  KnowledgeHub product code.
 
 ## Subagent Delegation
 
