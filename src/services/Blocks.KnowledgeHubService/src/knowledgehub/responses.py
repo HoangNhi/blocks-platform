@@ -1,3 +1,4 @@
+import logging
 from typing import Any, Generic, TypeVar
 
 from fastapi import FastAPI, Request
@@ -8,6 +9,8 @@ from sqlalchemy.exc import DBAPIError, OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 T = TypeVar("T")
+
+logger = logging.getLogger("knowledgehub.database")
 
 
 class ApiResponse(BaseModel, Generic[T]):
@@ -72,4 +75,17 @@ def setup_exception_handlers(app: FastAPI) -> None:
     async def db_connnection_exception_handler(
         request: Request, exc: Exception
     ) -> JSONResponse:
+        # DBAPIError also covers ProgrammingError/IntegrityError (missing table,
+        # missing GRANT, constraint). Log the driver error class and SQLSTATE
+        # only; never the statement or bound parameters.
+        orig = getattr(exc, "orig", None)
+        cause = getattr(orig, "__cause__", None)
+        logger.error(
+            "Database error on %s %s: %s (driver=%s, sqlstate=%s)",
+            request.method,
+            request.url.path,
+            type(exc).__name__,
+            type(cause or orig).__name__ if orig is not None else None,
+            getattr(orig, "sqlstate", None) or getattr(orig, "pgcode", None),
+        )
         return error_response(503, "Dịch vụ cơ sở dữ liệu tạm thời không khả dụng")

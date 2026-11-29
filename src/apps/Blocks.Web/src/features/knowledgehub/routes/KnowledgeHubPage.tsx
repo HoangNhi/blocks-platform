@@ -201,7 +201,14 @@ function KnowledgeHubWorkspace() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="repository" className="min-w-0">
-          <RepositoryFrame state={state} />
+          <RepositoryFrame
+            state={state}
+            actorId={actorId}
+            collectionId={selectedId}
+            canAdd={canCreate}
+            canView={canView}
+            canDelete={canDelete}
+          />
         </TabsContent>
         <TabsContent value="research" className="min-w-0">
           <AskResearchFrame state={state} />

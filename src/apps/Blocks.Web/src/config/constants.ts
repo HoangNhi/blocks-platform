@@ -76,5 +76,21 @@ export const API_ENDPOINTS = {
   },
   KnowledgeHub: {
     COLLECTIONS: KNOWLEDGEHUB_BASE + "/collections",
+    COLLECTION_DOCUMENTS: (id: string) =>
+      KNOWLEDGEHUB_BASE +
+      "/collections/" +
+      encodeURIComponent(id) +
+      "/documents",
+    COLLECTION_UPLOAD_INTENTS: (id: string) =>
+      KNOWLEDGEHUB_BASE +
+      "/collections/" +
+      encodeURIComponent(id) +
+      "/documents/upload-intents",
+    DOCUMENT: (id: string) =>
+      KNOWLEDGEHUB_BASE + "/documents/" + encodeURIComponent(id),
+    DOCUMENT_FINALIZE: (id: string) =>
+      KNOWLEDGEHUB_BASE + "/documents/" + encodeURIComponent(id) + "/finalize",
+    DOCUMENT_DOWNLOAD: (id: string) =>
+      KNOWLEDGEHUB_BASE + "/documents/" + encodeURIComponent(id) + "/download",
   },
 };

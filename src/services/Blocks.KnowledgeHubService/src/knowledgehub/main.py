@@ -172,6 +172,7 @@ async def get_collection_endpoint(
         ).model_dump()
     )
 
+
 @api_router.post("/collections")
 async def create_collection_endpoint(
     data: CollectionCreateRequest,

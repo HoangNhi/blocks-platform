@@ -92,6 +92,11 @@ vi.mock("./features/system/routes/Auth/LoginPage", () => ({
 vi.mock("./features/knowledgehub/routes/KnowledgeHubPage.tsx", () => ({
   default: () => <div data-testid="page-knowledgehub">KnowledgeHub Sentinel</div>,
 }));
+vi.mock("./features/knowledgehub/hooks/KnowledgeHubCacheBoundary.tsx", () => ({
+  KnowledgeHubCacheBoundary: ({ children }: { children: import("react").ReactNode }) => (
+    <div data-testid="knowledgehub-cache-boundary">{children}</div>
+  ),
+}));
 vi.mock("./pages/common/UnauthorizedPage", () => ({
   default: () => <div data-testid="page-unauthorized">Unauthorized Sentinel</div>,
 }));

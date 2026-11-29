@@ -202,7 +202,7 @@ class FileServiceClient:
                 response = await self.stub.PreviewFile(
                     request,
                     metadata=self._metadata(user),
-                    timeout=self.settings.file_rpc_timeout_seconds,
+                    timeout=self.settings.file_download_timeout_seconds,
                 )
             except asyncio.CancelledError:
                 raise

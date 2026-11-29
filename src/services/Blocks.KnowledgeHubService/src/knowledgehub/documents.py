@@ -15,6 +15,12 @@ from knowledgehub.schemas import (
 
 REGISTRATION_LEASE_SECONDS = 90
 
+# Statuses where FileService finalization has not started or has not succeeded.
+# Only these may become BLOCKED_PARENT_DELETED when the parent collection is deleted.
+# REGISTERING is excluded: the in-flight attempt owns the row and records
+# PARENT_DELETED_RETAINED itself if FileService already finalized.
+UNFINALIZED_REGISTRATION_STATUSES = frozenset({"AWAITING_UPLOAD", "REGISTRATION_FAILED"})
+
 
 def _document_query():
     return select(DocumentModel).join(
@@ -175,6 +181,7 @@ async def get_document_and_parent(
         .where(
             DocumentModel.id == document_id,
             CollectionModel.owner_id == actor_id,
+            DocumentModel.deleted_at.is_(None),
         )
     )
     return result.one_or_none()
@@ -199,6 +206,7 @@ async def claim_registration(
         .where(
             DocumentModel.id == document_id,
             CollectionModel.owner_id == actor_id,
+            DocumentModel.deleted_at.is_(None),
         )
         .with_for_update()
     )
@@ -208,10 +216,11 @@ async def claim_registration(
 
     document, collection = pair
     if collection.deleted_at is not None:
-        document.registration_status = "BLOCKED_PARENT_DELETED"
-        document.registration_attempt_id = None
-        document.registration_lease_until = None
-        await session.flush()
+        if document.registration_status in UNFINALIZED_REGISTRATION_STATUSES:
+            document.registration_status = "BLOCKED_PARENT_DELETED"
+            document.registration_attempt_id = None
+            document.registration_lease_until = None
+            await session.flush()
         return None
 
     if document.registration_status == "REGISTERED":

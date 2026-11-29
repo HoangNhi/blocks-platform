@@ -26,7 +26,14 @@ describe("fileService and API_ENDPOINTS contract", () => {
     ]);
     expect(Object.keys(API_ENDPOINTS.Catalog)).toEqual(["Faculty"]);
     expect(Object.keys(API_ENDPOINTS.File.UploadFile)).toEqual(["POST"]);
-    expect(Object.keys(API_ENDPOINTS.KnowledgeHub)).toEqual(["COLLECTIONS"]);
+    expect(Object.keys(API_ENDPOINTS.KnowledgeHub)).toEqual([
+      "COLLECTIONS",
+      "COLLECTION_DOCUMENTS",
+      "COLLECTION_UPLOAD_INTENTS",
+      "DOCUMENT",
+      "DOCUMENT_FINALIZE",
+      "DOCUMENT_DOWNLOAD",
+    ]);
   });
 
   it("upload_keeps_formdata_contract", async () => {

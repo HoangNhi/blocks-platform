@@ -237,14 +237,22 @@ class TestDocumentEndpoints(unittest.IsolatedAsyncioTestCase):
 
     async def test_download_returns_bytes_and_security_headers(self):
         doc = self._doc_model(status="REGISTERED")
-        self.mock_perm.check_permission = AsyncMock(return_value=True)
-        self.mock_file.preview_file = AsyncMock(
-            return_value=FilePreview(
+        events = []
+
+        async def _commit():
+            events.append("commit")
+
+        async def _preview(*args, **kwargs):
+            events.append("grpc_preview")
+            return FilePreview(
                 content=b"%PDF-1.4\nhello",
                 file_name="guide.pdf",
                 content_type="application/pdf",
             )
-        )
+
+        self.mock_session.commit = AsyncMock(side_effect=_commit)
+        self.mock_perm.check_permission = AsyncMock(return_value=True)
+        self.mock_file.preview_file = AsyncMock(side_effect=_preview)
 
         with patch("knowledgehub.document_routes.get_active_document", AsyncMock(return_value=doc)):
             transport = httpx.ASGITransport(app=app)
@@ -259,6 +267,8 @@ class TestDocumentEndpoints(unittest.IsolatedAsyncioTestCase):
         self.assertIn("attachment; filename*=UTF-8''guide.pdf", resp.headers["content-disposition"])
         self.assertEqual(resp.headers["cache-control"], "private, no-store")
         self.assertEqual(resp.headers["x-content-type-options"], "nosniff")
+        # The read transaction ends before the long FileService call.
+        self.assertEqual(events, ["commit", "grpc_preview"])
 
     async def test_delete_commits_logical_deletion_before_delete_data_and_handles_cleanup_failure(self):
         doc = self._doc_model(status="REGISTERED")
@@ -298,7 +308,9 @@ class TestDocumentEndpoints(unittest.IsolatedAsyncioTestCase):
         doc = self._doc_model(status="AWAITING_UPLOAD")
         self.mock_perm.check_permission = AsyncMock(return_value=True)
 
-        # Outcome 1: collection deleted before gRPC -> BLOCKED_PARENT_DELETED + 404, no FileService call
+        # Outcome 1: collection deleted before gRPC -> 404, no FileService call.
+        # The route delegates the status change to the locked claim_registration
+        # (BLOCKED_PARENT_DELETED is covered in test_documents.py).
         deleted_col = CollectionModel(
             id=doc.collection_id,
             owner_id=self.actor_a,
@@ -306,7 +318,11 @@ class TestDocumentEndpoints(unittest.IsolatedAsyncioTestCase):
             deleted_at=datetime.now(timezone.utc),
         )
         self.mock_file.finalize_upload = AsyncMock()
-        with patch("knowledgehub.document_routes.get_document_and_parent", AsyncMock(return_value=(doc, deleted_col))):
+        mock_claim = AsyncMock(return_value=None)
+        with (
+            patch("knowledgehub.document_routes.get_document_and_parent", AsyncMock(return_value=(doc, deleted_col))),
+            patch("knowledgehub.document_routes.claim_registration", mock_claim),
+        ):
             transport = httpx.ASGITransport(app=app)
             async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
                 r1 = await client.post(
@@ -314,7 +330,27 @@ class TestDocumentEndpoints(unittest.IsolatedAsyncioTestCase):
                     headers={"Authorization": f"Bearer {self._token(self.actor_a)}"},
                 )
         self.assertEqual(r1.json()["StatusCode"], 404)
-        self.assertEqual(doc.registration_status, "BLOCKED_PARENT_DELETED")
+        self.assertEqual(doc.registration_status, "AWAITING_UPLOAD")
+        mock_claim.assert_awaited_once()
+        self.mock_file.finalize_upload.assert_not_called()
+
+        # Outcome 1b: a REGISTERED document in a deleted collection is 404, not 200.
+        registered_doc = self._doc_model(col_id=doc.collection_id, status="REGISTERED")
+        with (
+            patch(
+                "knowledgehub.document_routes.get_document_and_parent",
+                AsyncMock(return_value=(registered_doc, deleted_col)),
+            ),
+            patch("knowledgehub.document_routes.claim_registration", AsyncMock(return_value=None)),
+        ):
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+                r1b = await client.post(
+                    f"/api/knowledgehub/documents/{registered_doc.id}/finalize",
+                    headers={"Authorization": f"Bearer {self._token(self.actor_a)}"},
+                )
+        self.assertEqual(r1b.json()["StatusCode"], 404)
+        self.assertEqual(registered_doc.registration_status, "REGISTERED")
         self.mock_file.finalize_upload.assert_not_called()
 
         # Outcome 2: collection deleted during gRPC -> PARENT_DELETED_RETAINED + 404

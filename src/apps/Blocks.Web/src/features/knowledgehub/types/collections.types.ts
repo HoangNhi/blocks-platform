@@ -4,7 +4,7 @@ export interface CollectionDto {
   Description: string | null;
   CreatedAt: string;
   UpdatedAt: string;
-  DocumentCount: number; // Always 0 in P02
+  DocumentCount: number;
 }
 
 export interface CollectionPageDto {

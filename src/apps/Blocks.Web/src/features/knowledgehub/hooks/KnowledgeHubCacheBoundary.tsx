@@ -10,6 +10,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { collectionKeys } from "./collection-query-keys";
+import { documentKeys } from "./document-query-keys";
 
 export type KnowledgeHubSession = Readonly<{ actorId: string | null }>;
 
@@ -45,10 +46,14 @@ export function KnowledgeHubCacheBoundary({
     current.current = snapshot;
 
     if (!previousActorId || previousActorId === actorId) return;
-    const key = collectionKeys.actor(previousActorId);
     // Cancel transport and synchronously evict ONLY the old private cache.
-    void queryClient.cancelQueries({ queryKey: key }).catch(() => undefined);
-    queryClient.removeQueries({ queryKey: key });
+    for (const key of [
+      collectionKeys.actor(previousActorId),
+      documentKeys.actor(previousActorId),
+    ]) {
+      void queryClient.cancelQueries({ queryKey: key }).catch(() => undefined);
+      queryClient.removeQueries({ queryKey: key });
+    }
   }, [actorId, snapshot, queryClient]);
 
   return (

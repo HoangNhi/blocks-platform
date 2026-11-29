@@ -83,14 +83,11 @@ async def finalize_document_endpoint(
 
     document, collection = pair
 
-    if collection.deleted_at is not None:
-        document.registration_status = "BLOCKED_PARENT_DELETED"
-        await session.commit()
-        return error_response(404, "Không tìm thấy tài nguyên")
-
-    if document.registration_status == "REGISTERED":
+    if collection.deleted_at is None and document.registration_status == "REGISTERED":
         return success_response(data=DocumentResponse.from_model(document).model_dump())
 
+    # claim_registration locks the row and decides every status change,
+    # including BLOCKED_PARENT_DELETED when the collection is deleted.
     claimed = await claim_registration(
         session,
         parsed_document_id,
@@ -256,16 +253,23 @@ async def download_document_endpoint(
     ):
         return error_response(404, "Không tìm thấy tài nguyên")
 
+    storage_key = document.storage_key
+    original_filename = document.original_filename
+    content_type = document.content_type
+
+    # End the read transaction before the long FileService call.
+    await session.commit()
+
     preview = await file_service.preview_file(
         user,
-        document.storage_key,
+        storage_key,
     )
 
-    safe_filename = quote(document.original_filename)
+    safe_filename = quote(original_filename)
 
     return Response(
         content=preview.content,
-        media_type=document.content_type,
+        media_type=content_type,
         headers={
             "Content-Disposition": (
                 "attachment; filename*=UTF-8''" + safe_filename

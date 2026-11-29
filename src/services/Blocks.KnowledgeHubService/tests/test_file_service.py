@@ -145,7 +145,8 @@ class TestFileServiceClient(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(max_active, 1)
         for call in self.mock_stub.PreviewFile.await_args_list:
-            self.assertEqual(call.kwargs["timeout"], 12.5)
+            # Download uses the longer download timeout, not the ordinary RPC timeout.
+            self.assertEqual(call.kwargs["timeout"], 45.0)
             self.assertEqual(
                 call.kwargs["metadata"],
                 (("x-service-authorization", "Bearer user.jwt.token"),),

@@ -13,6 +13,7 @@ import UnauthorizedPage from "./pages/common/UnauthorizedPage";
 import AuditLogPage from "./features/system/routes/AuditLog/AuditLogPage";
 import NotFoundPage from "./pages/common/NotFoundPage";
 import KnowledgeHubPage from "./features/knowledgehub/routes/KnowledgeHubPage.tsx";
+import { KnowledgeHubCacheBoundary } from "./features/knowledgehub/hooks/KnowledgeHubCacheBoundary.tsx";
 
 const Router: FC = () => {
   return (
@@ -36,7 +37,14 @@ const Router: FC = () => {
           <Route path="/menu" element={<MenuPage />} />
           <Route path="/role" element={<RolePage />} />
           <Route path="/auditlog" element={<AuditLogPage />} />
-          <Route path="/knowledgehub" element={<KnowledgeHubPage />} />
+          <Route
+            path="/knowledgehub"
+            element={
+              <KnowledgeHubCacheBoundary>
+                <KnowledgeHubPage />
+              </KnowledgeHubCacheBoundary>
+            }
+          />
         </Route>
 
         <Route element={<MainLayout />}>

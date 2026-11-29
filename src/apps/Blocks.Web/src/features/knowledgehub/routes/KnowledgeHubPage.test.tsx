@@ -26,6 +26,23 @@ vi.mock("../hooks/useCollections", () => ({
   useCollectionDetail: useCollectionDetailMock,
 }));
 
+// Keep the document repository off the network.
+vi.mock("../api/documents.api", () => ({
+  documentsApi: {
+    list: vi.fn().mockResolvedValue({
+      Data: [],
+      TotalRow: 0,
+      PageIndex: 1,
+      PageSize: 20,
+    }),
+    createUploadIntent: vi.fn(),
+    stage: vi.fn(),
+    finalize: vi.fn(),
+    download: vi.fn(),
+    remove: vi.fn(),
+  },
+}));
+
 const selected: CollectionDto = {
   Id: "11111111-1111-1111-1111-111111111111",
   Name: "Deep link collection",
@@ -222,11 +239,11 @@ describe("KnowledgeHub page Task 13 assembly", () => {
     });
 
     expect(repositoryTab).toHaveAttribute("data-state", "active");
+    // Without add permission the real uploader is shown but disabled.
     expect(
-      screen.getByRole("button", {
-        name: /Tải tài liệu.*chưa khả dụng/,
-      }),
+      screen.getByRole("button", { name: "Chọn tài liệu" }),
     ).toBeDisabled();
+    expect(screen.getByLabelText("Chọn tài liệu để tải lên")).toBeDisabled();
 
     fireEvent.mouseDown(researchTab, {
       button: 0,

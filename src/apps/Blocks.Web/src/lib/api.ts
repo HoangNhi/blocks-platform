@@ -1,5 +1,6 @@
 import axios, {
   AxiosError,
+  AxiosHeaders,
   type AxiosInstance,
   type AxiosRequestConfig,
 } from "axios";
@@ -17,7 +18,10 @@ declare module "axios" {
   }
 }
 
-export type DownloadFileConfig = Pick<AxiosRequestConfig, "signal" | "unwrapBlobErrors">;
+export type DownloadFileConfig = Pick<
+  AxiosRequestConfig,
+  "signal" | "unwrapBlobErrors" | "timeout"
+>;
 
 export interface ApiResponse<T = unknown> {
   Data?: T;
@@ -43,13 +47,22 @@ class ApiClient {
 
     this.axiosInstance.interceptors.request.use(
       (config) => {
+        config.headers = AxiosHeaders.from(config.headers);
+
+        if (
+          typeof FormData !== "undefined" &&
+          config.data instanceof FormData
+        ) {
+          config.headers.delete("Content-Type");
+        }
+
         const token = getAccessToken();
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
         return config;
       },
-      (error) => Promise.reject(error)
+      (error) => Promise.reject(error),
     );
 
     // Flag to track if a refresh is currently in progress
@@ -99,7 +112,7 @@ class ApiClient {
                 String(statusCode),
                 response.config,
                 response.request,
-                response
+                response,
               );
               if (error.response) {
                 error.response.status = statusCode;
@@ -117,7 +130,7 @@ class ApiClient {
             "401",
             response.config,
             response.request,
-            response
+            response,
           );
           if (error.response) {
             error.response.status = 401;
@@ -126,7 +139,7 @@ class ApiClient {
         }
         return response;
       },
-      (error) => Promise.reject(error)
+      (error) => Promise.reject(error),
     );
 
     // Interceptor 2: Handle refresh token logic
@@ -172,7 +185,7 @@ class ApiClient {
             try {
               const response = await axios.post(
                 `${API_BASE_URL}${API_ENDPOINTS.System.Auth.REFRESH_TOKEN}`,
-                { RefreshToken: refreshToken }
+                { RefreshToken: refreshToken },
               );
 
               const data = response.data;
@@ -213,13 +226,13 @@ class ApiClient {
           }
         }
         return Promise.reject(error);
-      }
+      },
     );
   }
 
   async get<T>(
     endpoint: string,
-    config?: AxiosRequestConfig
+    config?: AxiosRequestConfig,
   ): Promise<ApiResponse<T>> {
     const response = await this.axiosInstance.get(endpoint, config);
     return response.data;
@@ -228,7 +241,7 @@ class ApiClient {
   async post<T>(
     endpoint: string,
     data?: unknown,
-    config?: AxiosRequestConfig
+    config?: AxiosRequestConfig,
   ): Promise<ApiResponse<T>> {
     const response = await this.axiosInstance.post(endpoint, data, config);
     return response.data;
@@ -237,7 +250,7 @@ class ApiClient {
   async put<T>(
     endpoint: string,
     data?: unknown,
-    config?: AxiosRequestConfig
+    config?: AxiosRequestConfig,
   ): Promise<ApiResponse<T>> {
     const response = await this.axiosInstance.put(endpoint, data, config);
     return response.data;
@@ -245,7 +258,7 @@ class ApiClient {
 
   async delete<T>(
     endpoint: string,
-    config?: AxiosRequestConfig
+    config?: AxiosRequestConfig,
   ): Promise<ApiResponse<T>> {
     const response = await this.axiosInstance.delete(endpoint, config);
     return response.data;
@@ -255,8 +268,18 @@ class ApiClient {
     return this.axiosInstance.get(url, {
       responseType: "blob",
       signal: config?.signal,
+      timeout: config?.timeout,
       unwrapBlobErrors: config?.unwrapBlobErrors,
     });
+  }
+
+  async postMultipart<T>(
+    endpoint: string,
+    data: FormData,
+    config?: AxiosRequestConfig,
+  ): Promise<ApiResponse<T>> {
+    const response = await this.axiosInstance.post(endpoint, data, config);
+    return response.data;
   }
 }
 

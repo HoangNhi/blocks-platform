@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -11,7 +11,9 @@ from knowledgehub.documents import (
     build_count_documents_query,
     build_get_active_document_query,
     build_list_documents_query,
+    claim_registration,
     commit_finalized_reference,
+    get_document_and_parent,
     create_upload_intent,
     get_active_document_counts,
     soft_delete_document,
@@ -131,6 +133,97 @@ class TestDocumentsSQLAndRepository(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(HTTPException) as ctx:
             await create_upload_intent(mock_session, actor_id, col_id, req_different)
         self.assertEqual(ctx.exception.status_code, 409)
+
+    @staticmethod
+    def _registration_doc(status, **fields):
+        return DocumentModel(
+            id=uuid4(),
+            collection_id=uuid4(),
+            upload_session_id=uuid4(),
+            title="spec",
+            original_filename="spec.pdf",
+            file_extension=".pdf",
+            content_type="application/pdf",
+            declared_size_bytes=100,
+            registration_status=status,
+            cleanup_status="NOT_REQUESTED",
+            **fields,
+        )
+
+    @staticmethod
+    def _session_returning(doc, col):
+        mock_session = AsyncMock()
+        mock_session.execute = AsyncMock(
+            return_value=MagicMock(one_or_none=MagicMock(return_value=(doc, col)))
+        )
+        return mock_session
+
+    async def test_finalize_lookups_exclude_logically_deleted_documents(self):
+        doc = self._registration_doc("AWAITING_UPLOAD")
+        col = SimpleNamespace(id=doc.collection_id, deleted_at=None)
+
+        for lookup in (get_document_and_parent, claim_registration):
+            mock_session = self._session_returning(doc, col)
+            await lookup(mock_session, doc.id, uuid4())
+            stmt = mock_session.execute.await_args.args[0]
+            self.assertIn(
+                "public.documents.deleted_at IS NULL",
+                _compile_pg(stmt),
+                lookup.__name__,
+            )
+
+    async def test_claim_in_deleted_collection_blocks_only_unfinalized_documents(self):
+        deleted_col = SimpleNamespace(deleted_at=datetime.now(timezone.utc))
+
+        for status in ("AWAITING_UPLOAD", "REGISTRATION_FAILED"):
+            doc = self._registration_doc(status)
+            res = await claim_registration(
+                self._session_returning(doc, deleted_col), doc.id, uuid4()
+            )
+            self.assertIsNone(res)
+            self.assertEqual(doc.registration_status, "BLOCKED_PARENT_DELETED", status)
+
+        file_id = uuid4()
+        for status in ("REGISTERED", "PARENT_DELETED_RETAINED"):
+            doc = self._registration_doc(
+                status, file_id=file_id, storage_key="KnowledgeHub/Documents/x/y.pdf"
+            )
+            res = await claim_registration(
+                self._session_returning(doc, deleted_col), doc.id, uuid4()
+            )
+            self.assertIsNone(res)
+            self.assertEqual(doc.registration_status, status)
+            self.assertEqual(doc.file_id, file_id)
+
+    async def test_claim_in_deleted_collection_keeps_in_flight_attempt_able_to_retain(self):
+        attempt_id = uuid4()
+        doc = self._registration_doc(
+            "REGISTERING",
+            registration_attempt_id=attempt_id,
+            registration_lease_until=datetime.now(timezone.utc) + timedelta(seconds=60),
+        )
+        deleted_col = SimpleNamespace(deleted_at=datetime.now(timezone.utc))
+
+        res = await claim_registration(
+            self._session_returning(doc, deleted_col), doc.id, uuid4()
+        )
+        self.assertIsNone(res)
+        self.assertEqual(doc.registration_status, "REGISTERING")
+        self.assertEqual(doc.registration_attempt_id, attempt_id)
+
+        # The in-flight attempt finishes FileService finalization afterwards.
+        finalized = SimpleNamespace(
+            file_id=uuid4(),
+            storage_key="KnowledgeHub/Documents/x/y.pdf",
+            size_bytes=100,
+            source_sha256="A" * 64,
+        )
+        retained = await commit_finalized_reference(
+            self._session_returning(doc, deleted_col), doc.id, uuid4(), attempt_id, finalized
+        )
+        self.assertIs(retained, doc)
+        self.assertEqual(doc.registration_status, "PARENT_DELETED_RETAINED")
+        self.assertEqual(doc.storage_key, "KnowledgeHub/Documents/x/y.pdf")
 
     async def test_stale_registration_attempt_id_does_not_overwrite_newer_attempt(self):
         doc_id = uuid4()
