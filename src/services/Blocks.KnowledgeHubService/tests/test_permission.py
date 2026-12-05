@@ -6,14 +6,13 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import grpc
-from fastapi import HTTPException, Request
+from fastapi import HTTPException
 from pydantic import SecretStr
 
 from knowledgehub.config import Settings
 from knowledgehub.identity import AuthenticatedUser
 from knowledgehub.permission import (
     PermissionClient,
-    get_permission_client,
     require_permission,
 )
 from knowledgehub.rpc import system_pb2

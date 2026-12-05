@@ -1,0 +1,12 @@
+#!/bin/sh
+# Runs the KnowledgeHub check when a commit touches KnowledgeHub code.
+# Enable once per clone: git config core.hooksPath .githooks
+if git diff --cached --name-only | grep -qE '^(src/services/Blocks\.KnowledgeHubService/|src/apps/Blocks\.Web/src/features/knowledgehub/)'; then
+  echo "KnowledgeHub files staged: running test/KnowledgeHub.Check.ps1"
+  if command -v pwsh >/dev/null 2>&1; then PS=pwsh; else PS=powershell; fi
+  "$PS" -NoProfile -ExecutionPolicy Bypass -File test/KnowledgeHub.Check.ps1 || {
+    echo "KnowledgeHub check failed. Fix it, then commit again."
+    exit 1
+  }
+fi
+exit 0

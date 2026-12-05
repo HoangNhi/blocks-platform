@@ -29,7 +29,7 @@ var skipped = 0;
 
 var knownModes = new HashSet<string>
 {
-    "removal", "paths", "sessions", "lifecycle", "permissions", "transport", "gateway", "migration", "boundary", "upgrade", "all"
+    "removal", "paths", "sessions", "lifecycle", "permissions", "transport", "gateway", "migration", "boundary", "upgrade", "service-identity", "all"
 };
 if (!knownModes.Contains(mode))
 {
@@ -85,6 +85,11 @@ if (mode is "boundary" or "all")
 if (mode is "upgrade" or "all")
 {
     await UpgradeChecks.RunAsync(CheckAsync);
+}
+
+if (mode is "service-identity" or "all")
+{
+    await ServiceIdentityChecks.RunAsync(CheckAsync);
 }
 
 Console.WriteLine($"FileService checks: {failures} failure(s), {skipped} NOT RUN.");

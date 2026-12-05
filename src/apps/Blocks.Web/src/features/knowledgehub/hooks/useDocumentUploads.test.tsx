@@ -9,6 +9,7 @@ import { documentKeys } from "./document-query-keys";
 import { collectionKeys } from "./collection-query-keys";
 import { DocumentApiError, documentsApi } from "../api/documents.api";
 import type { DocumentDto } from "../types/documents.types";
+import { makeDocumentDto } from "../test-utils/document-fixtures";
 
 const authState: {
   user: { Id: string } | null;
@@ -53,19 +54,16 @@ function deferred<T>() {
 const txt = (name: string, body = "hello") =>
   new File([body], name, { type: "text/plain" });
 
-const docDto = (id: string): DocumentDto => ({
-  Id: id,
-  CollectionId: "col-a",
-  Title: "a",
-  OriginalFileName: "a.txt",
-  FileExtension: ".txt",
-  ContentType: "text/plain",
-  SizeBytes: 5,
-  RegistrationStatus: "REGISTERED",
-  CreatedAt: "2026-11-20T00:00:00Z",
-  UpdatedAt: "2026-11-20T00:00:00Z",
-  RegisteredAt: "2026-11-20T00:00:00Z",
-});
+const docDto = (id: string): DocumentDto =>
+  makeDocumentDto({
+    Id: id,
+    CollectionId: "col-a",
+    Title: "a",
+    OriginalFileName: "a.txt",
+    FileExtension: ".txt",
+    ContentType: "text/plain",
+    SizeBytes: 5,
+  });
 
 type ProgressFn = (loaded: number, total: number) => void;
 

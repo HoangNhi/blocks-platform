@@ -8,6 +8,7 @@ import {
   DOCUMENT_STATUS_LABELS,
   formatBytes,
   formatDateTime,
+  getProcessingLabel,
 } from "./document-format";
 
 export function DocumentRow({
@@ -41,6 +42,7 @@ export function DocumentRow({
   const statusLabel = DOCUMENT_STATUS_LABELS[document.RegistrationStatus];
   const uploadedAt = formatDateTime(document.CreatedAt);
   const registeredAt = formatDateTime(document.RegisteredAt);
+  const processingLabel = getProcessingLabel(document.Processing);
 
   return (
     <tr>
@@ -76,6 +78,11 @@ export function DocumentRow({
         <Badge variant={registered ? "secondary" : "outline"}>
           {statusLabel}
         </Badge>
+        {processingLabel && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {processingLabel}
+          </p>
+        )}
       </td>
       <td className="p-2 text-right">
         <div className="flex justify-end gap-1">

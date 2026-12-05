@@ -151,6 +151,44 @@ namespace Blocks.FileService.Infrastructure.Storage
 
         }
 
+        /// <summary>
+        /// Pure syntax check (no filesystem access): true only for a canonical KnowledgeHub
+        /// Original File key <c>KnowledgeHub/Documents/&lt;document-guid&gt;/&lt;file-guid&gt;.(pdf|md|txt)</c>,
+        /// the same shape that branch 5 of <see cref="ResolveActiveKey"/> accepts.
+        /// Used to confine service-token callers to the KnowledgeHub namespace.
+        /// </summary>
+        public static bool IsKnowledgeHubDocumentKey(string? key)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                return false;
+            }
+
+            var segments = key.Split('/');
+            if (segments.Length != 4 ||
+                !string.Equals(segments[0], "KnowledgeHub", StringComparison.Ordinal) ||
+                !string.Equals(segments[1], "Documents", StringComparison.Ordinal) ||
+                !IsCanonicalGuid(segments[2]))
+            {
+                return false;
+            }
+
+            var fileName = segments[3];
+            var extension = Path.GetExtension(fileName);
+            if (extension is not (".pdf" or ".md" or ".txt"))
+            {
+                return false;
+            }
+
+            return IsCanonicalGuid(fileName[..^extension.Length]);
+
+            static bool IsCanonicalGuid(string text) =>
+                text.Length == 36 &&
+                Guid.TryParseExact(text, "D", out var id) &&
+                id != Guid.Empty &&
+                id.ToString("D") == text;
+        }
+
         public string ResolveActiveKey(string key)
         {
             // 1. Reject malformed logical keys before splitting.

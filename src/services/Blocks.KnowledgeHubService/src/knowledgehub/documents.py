@@ -1,13 +1,14 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import func, or_, select, true, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
-from knowledgehub.models import CollectionModel, DocumentModel
+from knowledgehub.models import CollectionModel, DocumentModel, ProcessingJobModel
 from knowledgehub.schemas import (
     DOCUMENT_MIME_TYPES,
     DocumentUploadIntentRequest,
@@ -19,7 +20,9 @@ REGISTRATION_LEASE_SECONDS = 90
 # Only these may become BLOCKED_PARENT_DELETED when the parent collection is deleted.
 # REGISTERING is excluded: the in-flight attempt owns the row and records
 # PARENT_DELETED_RETAINED itself if FileService already finalized.
-UNFINALIZED_REGISTRATION_STATUSES = frozenset({"AWAITING_UPLOAD", "REGISTRATION_FAILED"})
+UNFINALIZED_REGISTRATION_STATUSES = frozenset(
+    {"AWAITING_UPLOAD", "REGISTRATION_FAILED"}
+)
 
 
 def _document_query():
@@ -45,12 +48,28 @@ def build_list_documents_query(
     query_text: str | None = None,
     registration_status: str | None = None,
 ):
-    stmt = _document_query().where(
-        DocumentModel.collection_id == collection_id,
-        DocumentModel.deleted_at.is_(None),
-        CollectionModel.id == collection_id,
-        CollectionModel.owner_id == actor_id,
-        CollectionModel.deleted_at.is_(None),
+    latest_job_subq = (
+        select(ProcessingJobModel)
+        .where(ProcessingJobModel.document_id == DocumentModel.id)
+        .order_by(ProcessingJobModel.processing_version.desc())
+        .limit(1)
+        .correlate(DocumentModel)
+        .lateral("latest_processing_job")
+    )
+
+    LatestProcessingJob = aliased(ProcessingJobModel, latest_job_subq)
+
+    stmt = (
+        _document_query()
+        .add_columns(LatestProcessingJob)
+        .outerjoin(LatestProcessingJob, true())
+        .where(
+            DocumentModel.collection_id == collection_id,
+            DocumentModel.deleted_at.is_(None),
+            CollectionModel.id == collection_id,
+            CollectionModel.owner_id == actor_id,
+            CollectionModel.deleted_at.is_(None),
+        )
     )
 
     if query_text:
@@ -58,10 +77,12 @@ def build_list_documents_query(
             query_text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         )
         pattern = f"%{escaped}%"
-        stmt = stmt.where(or_(
-            DocumentModel.title.ilike(pattern, escape="\\"),
-            DocumentModel.original_filename.ilike(pattern, escape="\\"),
-        ))
+        stmt = stmt.where(
+            or_(
+                DocumentModel.title.ilike(pattern, escape="\\"),
+                DocumentModel.original_filename.ilike(pattern, escape="\\"),
+            )
+        )
 
     if registration_status:
         stmt = stmt.where(DocumentModel.registration_status == registration_status)
@@ -72,19 +93,23 @@ def build_list_documents_query(
         .limit(page_size)
     )
 
+
 def build_count_documents_query(
     actor_id: UUID,
     collection_id: UUID,
     query_text: str | None = None,
     registration_status: str | None = None,
 ):
-    stmt = select(func.count()).select_from(DocumentModel).join(
-        CollectionModel, CollectionModel.id == DocumentModel.collection_id
-    ).where(
-        DocumentModel.collection_id == collection_id,
-        DocumentModel.deleted_at.is_(None),
-        CollectionModel.owner_id == actor_id,
-        CollectionModel.deleted_at.is_(None),
+    stmt = (
+        select(func.count())
+        .select_from(DocumentModel)
+        .join(CollectionModel, CollectionModel.id == DocumentModel.collection_id)
+        .where(
+            DocumentModel.collection_id == collection_id,
+            DocumentModel.deleted_at.is_(None),
+            CollectionModel.owner_id == actor_id,
+            CollectionModel.deleted_at.is_(None),
+        )
     )
 
     if query_text:
@@ -92,24 +117,28 @@ def build_count_documents_query(
             query_text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         )
         pattern = f"%{escaped}%"
-        stmt = stmt.where(or_(
-            DocumentModel.title.ilike(pattern, escape="\\"),
-            DocumentModel.original_filename.ilike(pattern, escape="\\"),
-        ))
+        stmt = stmt.where(
+            or_(
+                DocumentModel.title.ilike(pattern, escape="\\"),
+                DocumentModel.original_filename.ilike(pattern, escape="\\"),
+            )
+        )
 
     if registration_status:
         stmt = stmt.where(DocumentModel.registration_status == registration_status)
 
     return stmt
 
+
 async def create_upload_intent(
     session: AsyncSession,
     actor_id: UUID,
     collection_id: UUID,
-    data: DocumentUploadIntentRequest
+    data: DocumentUploadIntentRequest,
 ) -> DocumentModel | None:
     collection = await session.scalar(
-        select(CollectionModel).where(
+        select(CollectionModel)
+        .where(
             CollectionModel.id == collection_id,
             CollectionModel.owner_id == actor_id,
             CollectionModel.deleted_at.is_(None),
@@ -137,7 +166,7 @@ async def create_upload_intent(
             content_type=content_type,
             declared_size_bytes=data.DeclaredSizeBytes,
             registration_status="AWAITING_UPLOAD",
-            cleanup_status="NOT_REQUESTED"
+            cleanup_status="NOT_REQUESTED",
         )
         .on_conflict_do_nothing(index_elements=[DocumentModel.upload_session_id])
         .returning(DocumentModel.id)
@@ -157,7 +186,7 @@ async def create_upload_intent(
         )
     )
 
-    if(
+    if (
         existing is None
         or existing.collection_id != collection_id
         or existing.original_filename != data.OriginalFileName
@@ -170,10 +199,9 @@ async def create_upload_intent(
 
     return existing
 
+
 async def get_document_and_parent(
-    session: AsyncSession,
-    document_id: UUID,
-    actor_id: UUID
+    session: AsyncSession, document_id: UUID, actor_id: UUID
 ):
     result = await session.execute(
         select(DocumentModel, CollectionModel)
@@ -186,20 +214,14 @@ async def get_document_and_parent(
     )
     return result.one_or_none()
 
-async def get_active_document(
-    session: AsyncSession,
-    document_id: UUID,
-    actor_id: UUID
-) -> DocumentModel | None:
-    return await session.scalar(
-        build_get_active_document_query(document_id, actor_id)
-    )
 
-async def claim_registration(
-    session: AsyncSession,
-    document_id: UUID,
-    actor_id: UUID
-):
+async def get_active_document(
+    session: AsyncSession, document_id: UUID, actor_id: UUID
+) -> DocumentModel | None:
+    return await session.scalar(build_get_active_document_query(document_id, actor_id))
+
+
+async def claim_registration(session: AsyncSession, document_id: UUID, actor_id: UUID):
     result = await session.execute(
         select(DocumentModel, CollectionModel)
         .join(CollectionModel, CollectionModel.id == DocumentModel.collection_id)
@@ -226,8 +248,8 @@ async def claim_registration(
     if document.registration_status == "REGISTERED":
         return document, None
 
-    now = datetime.now(timezone.utc)
-    if(
+    now = datetime.now(UTC)
+    if (
         document.registration_status == "REGISTERING"
         and document.registration_lease_until is not None
         and document.registration_lease_until > now
@@ -249,11 +271,9 @@ async def claim_registration(
 
     return document, attempt_id
 
+
 async def mark_registration_failed(
-    session: AsyncSession,
-    document_id: UUID,
-    attempt_id: UUID,
-    error_code: str
+    session: AsyncSession, document_id: UUID, attempt_id: UUID, error_code: str
 ) -> bool:
     result = await session.execute(
         update(DocumentModel)
@@ -272,6 +292,7 @@ async def mark_registration_failed(
         .returning(DocumentModel.id)
     )
     return result.scalar_one_or_none() is not None
+
 
 async def commit_finalized_reference(
     session: AsyncSession,
@@ -308,15 +329,18 @@ async def commit_finalized_reference(
 
     if collection.deleted_at is None:
         document.registration_status = "REGISTERED"
-        document.registered_at = datetime.now(timezone.utc)
+        document.registered_at = datetime.now(UTC)
         document.last_error_code = None
         document.last_error_at = None
+
+        await session.execute(build_queue_first_processing_job(document, actor_id))
     else:
         document.registration_status = "PARENT_DELETED_RETAINED"
         document.registered_at = None
 
     await session.flush()
     return document
+
 
 async def list_documents(
     session: AsyncSession,
@@ -325,7 +349,7 @@ async def list_documents(
     page_index: int,
     page_size: int,
     query_text: str | None = None,
-    registration_status: str | None = None
+    registration_status: str | None = None,
 ):
     count_resul = await session.execute(
         build_count_documents_query(
@@ -336,15 +360,19 @@ async def list_documents(
 
     result = await session.execute(
         build_list_documents_query(
-            actor_id, collection_id, page_index, page_size, query_text, registration_status
+            actor_id,
+            collection_id,
+            page_index,
+            page_size,
+            query_text,
+            registration_status,
         )
     )
-    return list(result.scalars().all()), total
+    return [(document, job) for document, job in result.all()], total
+
 
 async def soft_delete_document(
-    session: AsyncSession,
-    document_id: UUID,
-    actor_id: UUID
+    session: AsyncSession, document_id: UUID, actor_id: UUID
 ) -> DocumentModel | None:
     document = await session.scalar(
         select(DocumentModel)
@@ -361,15 +389,14 @@ async def soft_delete_document(
     if document is None:
         return None
 
-    document.deleted_at = datetime.now(timezone.utc)
+    document.deleted_at = datetime.now(UTC)
     document.cleanup_status = "PENDING"
     await session.flush()
     return document
 
+
 async def update_cleanup_status(
-    session: AsyncSession,
-    document_id: UUID,
-    cleanup_status: str
+    session: AsyncSession, document_id: UUID, cleanup_status: str
 ) -> bool:
     result = await session.execute(
         update(DocumentModel)
@@ -379,19 +406,15 @@ async def update_cleanup_status(
     )
     return result.scalar_one_or_none() is not None
 
+
 async def get_active_document_counts(
-    session: AsyncSession,
-    actor_id: UUID,
-    collection_ids: list[UUID]
+    session: AsyncSession, actor_id: UUID, collection_ids: list[UUID]
 ) -> dict[UUID, int]:
     if not collection_ids:
         return {}
-    
+
     result = await session.execute(
-        select(
-            DocumentModel.collection_id,
-            func.count(DocumentModel.id)
-        )
+        select(DocumentModel.collection_id, func.count(DocumentModel.id))
         .join(CollectionModel, CollectionModel.id == DocumentModel.collection_id)
         .where(
             DocumentModel.collection_id.in_(collection_ids),
@@ -404,3 +427,25 @@ async def get_active_document_counts(
     )
     return {collection_id: int(count) for collection_id, count in result.all()}
 
+
+def build_queue_first_processing_job(document, owner_id):
+    return (
+        pg_insert(ProcessingJobModel)
+        .values(
+            id=uuid4(),
+            document_id=document.id,
+            collection_id=document.collection_id,
+            owner_id=owner_id,
+            source_sha256=document.source_sha256,
+            state="QUEUED",
+            attempt=0,
+            max_attempts=5,
+            processing_version=1,
+        )
+        .on_conflict_do_nothing(
+            index_elements=[
+                ProcessingJobModel.document_id,
+                ProcessingJobModel.processing_version,
+            ]
+        )
+    )

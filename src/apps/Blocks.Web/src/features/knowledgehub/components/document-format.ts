@@ -1,6 +1,8 @@
 import type {
   DocumentListStatusFilter,
+  DocumentProcessing,
   DocumentRegistrationStatus,
+  ProcessingState,
 } from "../types/documents.types";
 
 export const DOCUMENT_ACCEPT = ".pdf,.md,.txt";
@@ -8,15 +10,17 @@ export const DOCUMENT_EXTENSIONS = [".pdf", ".md", ".txt"] as const;
 /** 50 MiB, matching the FileService and KnowledgeHub limits. */
 export const DOCUMENT_MAX_BYTES = 52_428_800;
 
-export const DOCUMENT_STATUS_LABELS: Record<DocumentRegistrationStatus, string> =
-  {
-    AWAITING_UPLOAD: "Chờ tải lên",
-    REGISTERING: "Đang đăng ký",
-    REGISTRATION_FAILED: "Đăng ký thất bại",
-    REGISTERED: "Đã lưu",
-    BLOCKED_PARENT_DELETED: "Bộ sưu tập đã bị xóa",
-    PARENT_DELETED_RETAINED: "Bộ sưu tập đã bị xóa",
-  };
+export const DOCUMENT_STATUS_LABELS: Record<
+  DocumentRegistrationStatus,
+  string
+> = {
+  AWAITING_UPLOAD: "Chờ tải lên",
+  REGISTERING: "Đang đăng ký",
+  REGISTRATION_FAILED: "Đăng ký thất bại",
+  REGISTERED: "Đã lưu",
+  BLOCKED_PARENT_DELETED: "Bộ sưu tập đã bị xóa",
+  PARENT_DELETED_RETAINED: "Bộ sưu tập đã bị xóa",
+};
 
 export const DOCUMENT_STATUS_FILTERS: DocumentListStatusFilter[] = [
   "AWAITING_UPLOAD",
@@ -59,4 +63,19 @@ export function formatDateTime(value: string | null | undefined) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   return dateFormat.format(date) + " " + timeFormat.format(date);
+}
+
+const PROCESSING_STATE_LABELS: Record<ProcessingState, string> = {
+  QUEUED: "Đang chờ xử lý",
+  RUNNING: "Đang xử lý · Kiểm tra tệp gốc", // P04 has one stage only: VERIFY_SOURCE
+  SUCCEEDED: "Đã kiểm tra tệp gốc",
+  FAILED: "Xử lý thất bại",
+  CANCELLED: "Đã hủy xử lý",
+};
+
+export function getProcessingLabel(
+  processing: DocumentProcessing | null | undefined,
+): string | null {
+  if (!processing) return null;
+  return PROCESSING_STATE_LABELS[processing.State] || null;
 }

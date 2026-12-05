@@ -68,3 +68,4 @@ docs/archive/** -whitespace
 
 # Shell entry points run on Linux in CI and deployment hosts.
 *.sh text eol=lf
+.githooks/* text eol=lf

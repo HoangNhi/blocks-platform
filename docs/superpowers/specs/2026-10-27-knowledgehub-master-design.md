@@ -278,10 +278,12 @@ learned. From P04 on:
   | Level | Owner receives | Owner does |
   | --- | --- | --- |
   | 1. Worked example | Full code with "why" comments | Types it (no paste), answers 2–3 why-questions, breaks one line to see a test go red, restores it |
-  | 2. Completion | Skeleton with `TODO` lines and hints | Writes the `TODO` lines |
+  | 2. Completion | Skeleton with `SCAFFOLD:` lines and hints | Writes the `SCAFFOLD:` lines and deletes each marker |
   | 3. Signature | Names, parameters, return types, tests | Writes the bodies |
   | 4. Tests only | Red tests and behavior description | Designs and writes everything |
 
+  Every hint the agent leaves in product code starts with `SCAFFOLD:`, so
+  `test/KnowledgeHub.Check.ps1` fails until the owner has replaced them all.
   A concept new to the owner starts at level 1; each later appearance moves up
   at least one level. The owner may ask for a higher or lower level at any time.
 - **Learning evidence.** After each ticket the owner writes 2–3 sentences

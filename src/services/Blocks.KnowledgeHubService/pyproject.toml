@@ -22,8 +22,18 @@ dependencies = [
 [dependency-groups]
 dev = [
     "grpcio-tools==1.85.0",
-    "httpx==0.28.1"
+    "httpx==0.28.1",
+    "ruff==0.17.6",
 ]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+# Generated gRPC stubs: regenerate them, do not lint them.
+extend-exclude = ["src/knowledgehub/rpc"]
+
+[tool.ruff.lint]
+# E9: syntax errors. F: pyflakes (F811 redefined function, unused imports, undefined names).
+select = ["E9", "F"]

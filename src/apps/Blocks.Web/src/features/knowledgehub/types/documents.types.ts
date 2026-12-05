@@ -12,6 +12,23 @@ export type DocumentListStatusFilter = Exclude<
   "BLOCKED_PARENT_DELETED" | "PARENT_DELETED_RETAINED"
 >;
 
+export type ProcessingState =
+  | "QUEUED"
+  | "RUNNING"
+  | "SUCCEEDED"
+  | "FAILED"
+  | "CANCELLED";
+
+export interface DocumentProcessing {
+  State: ProcessingState;
+  Stage: string | null;
+  Attempt: number;
+  MaxAttempts: number;
+  ErrorCode: string | null;
+  UpdatedAt: string;
+  Version: number | null;
+}
+
 export interface DocumentDto {
   Id: string;
   CollectionId: string;
@@ -24,6 +41,7 @@ export interface DocumentDto {
   CreatedAt: string;
   UpdatedAt: string;
   RegisteredAt: string | null;
+  Processing: DocumentProcessing | null;
 }
 
 export interface DocumentPageDto {

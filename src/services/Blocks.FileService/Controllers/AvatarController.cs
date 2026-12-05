@@ -10,7 +10,7 @@ namespace Blocks.FileService.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Policy = Blocks.FileService.Configs.FileAuthorizationPolicies.UserOnly)]
     public class AvatarController : BaseController<AvatarController>
     {
         private static readonly Regex RasterFileNameRegex = new(

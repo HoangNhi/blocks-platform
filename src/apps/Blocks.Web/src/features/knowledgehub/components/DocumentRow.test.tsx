@@ -5,21 +5,14 @@ import type {
   DocumentDto,
   DocumentRegistrationStatus,
 } from "../types/documents.types";
+import { makeDocumentDto } from "../test-utils/document-fixtures";
 
 function doc(status: DocumentRegistrationStatus): DocumentDto {
-  return {
+  return makeDocumentDto({
     Id: "doc-" + status,
-    CollectionId: "col-1",
-    Title: "Guide",
-    OriginalFileName: "guide.pdf",
-    FileExtension: ".pdf",
-    ContentType: "application/pdf",
-    SizeBytes: 2048,
     RegistrationStatus: status,
-    CreatedAt: "2026-11-20T00:00:00Z",
-    UpdatedAt: "2026-11-20T00:00:00Z",
     RegisteredAt: status === "REGISTERED" ? "2026-11-20T00:00:00Z" : null,
-  };
+  });
 }
 
 function renderRow(

@@ -23,6 +23,7 @@ import type {
   DocumentPageDto,
 } from "../types/documents.types";
 import type { RetryOutcome } from "../hooks/useDocumentUploads";
+import { makeDocumentDto } from "../test-utils/document-fixtures";
 
 const useAuthMock = vi.hoisted(() => vi.fn());
 const api = vi.hoisted(() => ({
@@ -49,20 +50,7 @@ vi.mock("sonner", () => ({ toast: toastMock }));
 const COLLECTION_ID = "col-1";
 
 function doc(patch: Partial<DocumentDto> = {}): DocumentDto {
-  return {
-    Id: "doc-1",
-    CollectionId: COLLECTION_ID,
-    Title: "Guide",
-    OriginalFileName: "guide.pdf",
-    FileExtension: ".pdf",
-    ContentType: "application/pdf",
-    SizeBytes: 2048,
-    RegistrationStatus: "REGISTERED",
-    CreatedAt: "2026-11-20T00:00:00Z",
-    UpdatedAt: "2026-11-20T00:00:00Z",
-    RegisteredAt: "2026-11-20T00:00:00Z",
-    ...patch,
-  };
+  return makeDocumentDto({ CollectionId: COLLECTION_ID, ...patch });
 }
 
 function page(

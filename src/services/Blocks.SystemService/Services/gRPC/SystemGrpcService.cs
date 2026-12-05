@@ -1,4 +1,5 @@
 using Blocks.SystemService.Protos;
+using Blocks.SystemService.Services.CoreFeature.ServiceIdentity;
 using Blocks.SystemService.Services.CoreFeature.User;
 using Blocks.SystemService.Infrastructure.Data;
 using Grpc.Core;
@@ -13,11 +14,34 @@ namespace Blocks.SystemService.Services.SystemGrpc
     {
         private readonly SystemContext _context;
         private readonly IUserService _userService;
+        private readonly IServiceTokenIssuer _serviceTokenIssuer;
 
-        public SystemGrpcService(SystemContext context, IUserService userService)
+        public const string InvalidServiceCredentialsMessage = "Thông tin xác thực dịch vụ không hợp lệ.";
+
+        public SystemGrpcService(SystemContext context, IUserService userService, IServiceTokenIssuer serviceTokenIssuer)
         {
             _context = context;
             _userService = userService;
+            _serviceTokenIssuer = serviceTokenIssuer;
+        }
+
+        // This RPC is the service login, so it cannot require a user JWT. Only this method
+        // is anonymous; every other RPC keeps the class-level [Authorize].
+        [AllowAnonymous]
+        public override Task<IssueServiceTokenResponse> IssueServiceToken(IssueServiceTokenRequest request, ServerCallContext context)
+        {
+            var result = _serviceTokenIssuer.TryIssue(request.ClientId, request.ClientSecret);
+            if (result == null)
+            {
+                // Unknown client and wrong secret deliberately share one status and message.
+                throw new RpcException(new Status(StatusCode.Unauthenticated, InvalidServiceCredentialsMessage));
+            }
+
+            return Task.FromResult(new IssueServiceTokenResponse
+            {
+                AccessToken = result.AccessToken,
+                ExpiresAtUnixSeconds = result.ExpiresAt.ToUnixTimeSeconds()
+            });
         }
 
         public override async Task<CheckActionResponse> CheckPermission(CheckPermissionRequest request, ServerCallContext context)

@@ -155,6 +155,7 @@ async def finalize_document_endpoint(
 
     return success_response(data=DocumentResponse.from_model(registered).model_dump())
 
+
 @document_router.get("/collections/{collection_id}/documents")
 async def list_documents_endpoint(
     collection_id: str,
@@ -198,13 +199,14 @@ async def list_documents_endpoint(
     )
 
     response = DocumentPageResponse(
-        Data=[DocumentResponse.from_model(item) for item in items],
+        Data=[DocumentResponse.from_model(document, job) for document, job in items],
         TotalRow=total,
         PageIndex=page_index,
         PageSize=page_size,
     )
 
     return success_response(data=response.model_dump())
+
 
 @document_router.get("/documents/{document_id}")
 async def get_document_endpoint(
@@ -225,8 +227,9 @@ async def get_document_endpoint(
 
     if document is None:
         return error_response(404, "Không tìm thấy tài nguyên")
-    
+
     return success_response(data=DocumentResponse.from_model(document).model_dump())
+
 
 @document_router.get("/documents/{document_id}/download")
 async def download_document_endpoint(
@@ -271,20 +274,19 @@ async def download_document_endpoint(
         content=preview.content,
         media_type=content_type,
         headers={
-            "Content-Disposition": (
-                "attachment; filename*=UTF-8''" + safe_filename
-            ),
+            "Content-Disposition": ("attachment; filename*=UTF-8''" + safe_filename),
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
         },
     )
+
 
 @document_router.delete("/documents/{document_id}")
 async def delete_document_endpoint(
     document_id: str,
     user: AuthenticatedUser = Depends(require_permission("knowledgehub", 4)),
     session: AsyncSession = Depends(get_db_session),
-    file_service: FileServiceClient = Depends(get_file_service_client)
+    file_service: FileServiceClient = Depends(get_file_service_client),
 ):
     try:
         parsed_document_id = validate_nonzero_uuid(document_id)
@@ -313,17 +315,10 @@ async def delete_document_endpoint(
     except Exception:
         cleanup_status = "FAILED"
 
-    await update_cleanup_status(
-        session,
-        document.id,
-        cleanup_status
-    )
+    await update_cleanup_status(session, document.id, cleanup_status)
 
     await session.commit()
 
-    response = DocumentDeleteResponse(
-        Id = str(document.id),
-        CleanupStatus = cleanup_status
-    )
+    response = DocumentDeleteResponse(Id=str(document.id), CleanupStatus=cleanup_status)
 
     return success_response(data=response.model_dump())

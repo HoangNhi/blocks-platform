@@ -5,7 +5,7 @@ using System.Net;
 
 namespace Blocks.FileService.DTOs.Base
 {
-    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Policy = Blocks.FileService.Configs.FileAuthorizationPolicies.UserOnly)]
     public class BaseController<T> : ControllerBase
     {
         [NonAction]

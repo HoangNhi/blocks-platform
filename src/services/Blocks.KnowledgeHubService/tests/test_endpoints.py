@@ -4,7 +4,7 @@ import time
 import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import httpx
 import jwt
@@ -1092,7 +1092,7 @@ class TestEndpoints(unittest.IsolatedAsyncioTestCase):
         self.mock_client.check_permission = AsyncMock(return_value=True)
 
         with (
-            patch("knowledgehub.main.create_collection", new_callable=AsyncMock) as mock_create,
+            patch("knowledgehub.main.create_collection", new_callable=AsyncMock),
             patch("knowledgehub.main.update_collection", new_callable=AsyncMock) as mock_update,
             patch("knowledgehub.main.soft_delete_collection", new_callable=AsyncMock) as mock_delete,
         ):

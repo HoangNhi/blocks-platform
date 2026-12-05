@@ -176,6 +176,43 @@ class DocumentUploadIntentResponse(BaseModel):
     RegistrationStatus: str
 
 
+class DocumentProcessing(BaseModel):
+    State: str
+    Stage: str | None = None
+    Attempt: int
+    MaxAttempts: int
+    ErrorCode: str | None = None
+    UpdatedAt: str
+    Version: int | None = None
+
+
+def _processing_from(document: Any, job: Any) -> DocumentProcessing | None:
+    # Case 1: the Document is not Registered, so it has no Processing.
+    if document.registration_status != "REGISTERED":
+        return None
+
+    # Case 2: Registered, but the list has no job row for it (an old Document from P03).
+    #         The backfill sweep (later ticket) will queue it, so report QUEUED.
+    if job is None:
+        return DocumentProcessing(
+            State="QUEUED",
+            Attempt=0,
+            MaxAttempts=5,
+            UpdatedAt=document.updated_at.isoformat(),
+        )
+
+    # Case 3: Registered and has a job: copy the job's values.
+    return DocumentProcessing(
+        State=job.state,
+        Stage=job.stage,
+        Attempt=job.attempt,
+        MaxAttempts=job.max_attempts,
+        ErrorCode=job.last_error_code,
+        UpdatedAt=job.updated_at.isoformat(),
+        Version=job.processing_version,
+    )
+
+
 class DocumentResponse(BaseModel):
     Id: str
     CollectionId: str
@@ -188,9 +225,10 @@ class DocumentResponse(BaseModel):
     CreatedAt: str
     UpdatedAt: str
     RegisteredAt: str | None = None
+    Processing: DocumentProcessing | None = None
 
     @classmethod
-    def from_model(cls, document: Any) -> "DocumentResponse":
+    def from_model(cls, document: Any, job: Any = None) -> "DocumentResponse":
         size = document.size_bytes or document.declared_size_bytes
         return cls(
             Id=str(document.id),
@@ -208,6 +246,7 @@ class DocumentResponse(BaseModel):
                 if document.registered_at is not None
                 else None
             ),
+            Processing=_processing_from(document, job),
         )
 
 

@@ -12,6 +12,9 @@ service SystemProto {
   rpc GetUsersByIdsPaged (GetUsersByIdsPagedRequest) returns (GetUsersByIdsPagedResponse);
   rpc UpdateUserProfile (UpdateUserProfileRequest) returns (UpdateUserProfileResponse);
   rpc GetActiveUsersExceptRole (GetActiveUsersExceptRoleRequest) returns (GetActiveUsersExceptRoleResponse);
+  // Internal only: issues a short-lived service token from client credentials.
+  // Callable without a user JWT. Must never be routed through the ApiGateway.
+  rpc IssueServiceToken (IssueServiceTokenRequest) returns (IssueServiceTokenResponse);
 }
 
 message CheckPermissionRequest {
@@ -92,4 +95,14 @@ message GetActiveUsersExceptRoleRequest {
 
 message GetActiveUsersExceptRoleResponse {
   repeated UserInfo users = 1;
+}
+
+message IssueServiceTokenRequest {
+  string client_id = 1;
+  string client_secret = 2;
+}
+
+message IssueServiceTokenResponse {
+  string access_token = 1;
+  int64 expires_at_unix_seconds = 2;
 }

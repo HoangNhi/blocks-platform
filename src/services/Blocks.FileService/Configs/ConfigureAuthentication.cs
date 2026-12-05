@@ -42,6 +42,25 @@ namespace Blocks.FileService.Configs
                     "FileService requires configured Jwt:Issuer, Jwt:Audience, and Jwt:Key.");
             }
 
+            // Optional internal audience for service tokens (KnowledgeHub worker). When absent,
+            // only user tokens are accepted, exactly as before.
+            var jwtServiceAudience = builder.Configuration["Jwt:ServiceAudience"];
+            if (string.IsNullOrWhiteSpace(jwtServiceAudience))
+            {
+                jwtServiceAudience = null;
+            }
+            else if (string.Equals(jwtServiceAudience, jwtAudience, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException(
+                    "FileService Jwt:ServiceAudience must differ from Jwt:Audience.");
+            }
+
+            var validAudiences = jwtServiceAudience == null
+                ? new[] { jwtAudience }
+                : new[] { jwtAudience, jwtServiceAudience };
+
+            builder.Services.AddFileAuthorizationPolicies(jwtAudience, jwtServiceAudience);
+
             builder.Services
                 .AddAuthentication(options =>
                 {
@@ -57,7 +76,7 @@ namespace Blocks.FileService.Configs
                         ValidateAudience = true,
                         ValidateIssuerSigningKey = true,
                         ValidIssuer = jwtIssuer,
-                        ValidAudience = jwtAudience,
+                        ValidAudiences = validAudiences,
                         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
                         NameClaimType = "unique_name",
                         ClockSkew = TimeSpan.Zero

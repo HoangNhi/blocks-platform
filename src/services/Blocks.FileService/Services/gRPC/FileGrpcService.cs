@@ -1,3 +1,5 @@
+using Blocks.FileService.Configs;
+using Blocks.FileService.Infrastructure.Storage;
 using Blocks.FileService.Protos;
 using Blocks.FileService.Services.CoreFeature.UploadFile;
 using Blocks.Shared.Exceptions;
@@ -7,9 +9,17 @@ using Microsoft.AspNetCore.Authorization;
 
 namespace Blocks.FileService.Services.Grpc
 {
-    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
+    // Attributes combine with AND. The class level only requires authentication (a named policy,
+    // so DefaultPolicy is not applied); the real rule is each method's own named policy.
+    // A class-level UserOnly would block the worker everywhere.
+    // Service token (KnowledgeHub worker) is accepted ONLY on PreviewFile and DeleteData.
+    // Every RPC MUST carry its own [Authorize(Policy = ...)]: enforced by
+    // test/FileService.RemovalChecks -- service-identity (grpc_rpcs_declare_named_policies).
+    [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Policy = FileAuthorizationPolicies.AuthenticatedOnly)]
     public class FileGrpcService : FileProto.FileProtoBase
     {
+        private const string NotFoundMessage = "Tệp không tồn tại";
+
         private readonly IUploadFileService _uploadFileService;
 
         public FileGrpcService(IUploadFileService uploadFileService)
@@ -17,6 +27,14 @@ namespace Blocks.FileService.Services.Grpc
             _uploadFileService = uploadFileService;
         }
 
+        private static bool IsServiceCaller(ServerCallContext? context)
+        {
+            // A null context only occurs in direct in-process calls (tests); production gRPC
+            // calls always carry an HttpContext.
+            return context != null && FileAuthorizationPolicies.IsServiceToken(context.GetHttpContext().User);
+        }
+
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Policy = FileAuthorizationPolicies.UserOnly)]
         public override async Task<UploadDataResponse> UploadData(UploadDataRequest request, ServerCallContext context)
         {
             var ct = context?.CancellationToken ?? CancellationToken.None;
@@ -60,9 +78,19 @@ namespace Blocks.FileService.Services.Grpc
             }
         }
 
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Policy = FileAuthorizationPolicies.UserOrKnowledgeHubWorkerDelete)]
         public override async Task<DeleteDataResponse> DeleteData(DeleteDataRequest request, ServerCallContext context)
         {
             var ct = context?.CancellationToken ?? CancellationToken.None;
+
+            // Service caller: every key must be a KnowledgeHub Original File key, otherwise the
+            // whole request is refused with NotFound before anything is moved (same answer as
+            // a missing file, so it does not reveal whether a key outside the namespace exists).
+            if (IsServiceCaller(context) && request.FilePaths.Any(p => !FileStorage.IsKnowledgeHubDocumentKey(p)))
+            {
+                throw new RpcException(new Status(StatusCode.NotFound, NotFoundMessage));
+            }
+
             try
             {
                 var result = await _uploadFileService.DeleteDataAsync(
@@ -78,6 +106,7 @@ namespace Blocks.FileService.Services.Grpc
             }
         }
 
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Policy = FileAuthorizationPolicies.UserOnly)]
         public override async Task<UploadAvatarResponse> UploadAvatar(UploadAvatarRequest request, ServerCallContext context)
         {
             var ct = context?.CancellationToken ?? CancellationToken.None;
@@ -96,11 +125,19 @@ namespace Blocks.FileService.Services.Grpc
             }
         }
 
+        [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme, Policy = FileAuthorizationPolicies.UserOrKnowledgeHubWorkerRead)]
         public override async Task<PreviewFileResponse> PreviewFile(PreviewFileRequest request, ServerCallContext context)
         {
             if (!string.IsNullOrWhiteSpace(request.WatermarkText))
             {
                 throw new RpcException(new Status(StatusCode.Unimplemented, "Watermarking is no longer supported."));
+            }
+
+            // Service caller: a key outside the KnowledgeHub namespace answers NotFound,
+            // exactly like a missing file, so its existence is not revealed.
+            if (IsServiceCaller(context) && !FileStorage.IsKnowledgeHubDocumentKey(request.FileUrl))
+            {
+                throw new RpcException(new Status(StatusCode.NotFound, NotFoundMessage));
             }
 
             var ct = context?.CancellationToken ?? CancellationToken.None;

@@ -69,6 +69,11 @@ class SystemProtoStub:
                 request_serializer=knowledgehub_dot_rpc_dot_system__pb2.GetActiveUsersExceptRoleRequest.SerializeToString,
                 response_deserializer=knowledgehub_dot_rpc_dot_system__pb2.GetActiveUsersExceptRoleResponse.FromString,
                 _registered_method=True)
+        self.IssueServiceToken = channel.unary_unary(
+                '/system.SystemProto/IssueServiceToken',
+                request_serializer=knowledgehub_dot_rpc_dot_system__pb2.IssueServiceTokenRequest.SerializeToString,
+                response_deserializer=knowledgehub_dot_rpc_dot_system__pb2.IssueServiceTokenResponse.FromString,
+                _registered_method=True)
 
 
 class SystemProtoServicer:
@@ -116,6 +121,14 @@ class SystemProtoServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def IssueServiceToken(self, request, context):
+        """Internal only: issues a short-lived service token from client credentials.
+        Callable without a user JWT. Must never be routed through the ApiGateway.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
 
 def add_SystemProtoServicer_to_server(servicer, server):
     rpc_method_handlers = {
@@ -153,6 +166,11 @@ def add_SystemProtoServicer_to_server(servicer, server):
                     servicer.GetActiveUsersExceptRole,
                     request_deserializer=knowledgehub_dot_rpc_dot_system__pb2.GetActiveUsersExceptRoleRequest.FromString,
                     response_serializer=knowledgehub_dot_rpc_dot_system__pb2.GetActiveUsersExceptRoleResponse.SerializeToString,
+            ),
+            'IssueServiceToken': grpc.unary_unary_rpc_method_handler(
+                    servicer.IssueServiceToken,
+                    request_deserializer=knowledgehub_dot_rpc_dot_system__pb2.IssueServiceTokenRequest.FromString,
+                    response_serializer=knowledgehub_dot_rpc_dot_system__pb2.IssueServiceTokenResponse.SerializeToString,
             ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
@@ -344,6 +362,33 @@ class SystemProto:
             '/system.SystemProto/GetActiveUsersExceptRole',
             knowledgehub_dot_rpc_dot_system__pb2.GetActiveUsersExceptRoleRequest.SerializeToString,
             knowledgehub_dot_rpc_dot_system__pb2.GetActiveUsersExceptRoleResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def IssueServiceToken(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/system.SystemProto/IssueServiceToken',
+            knowledgehub_dot_rpc_dot_system__pb2.IssueServiceTokenRequest.SerializeToString,
+            knowledgehub_dot_rpc_dot_system__pb2.IssueServiceTokenResponse.FromString,
             options,
             channel_credentials,
             insecure,

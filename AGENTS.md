@@ -225,6 +225,14 @@ test at application storage. Gateway deployment must inventory its actual
 `docs/operations/fileservice-storage-cutover.md` for rollout gates, not as
 authorization to migrate or delete real data.
 
+KnowledgeHub DB-free check (Python ruff + tests, KnowledgeHub Vitest, web build
+with `tsc`, eslint, no `SCAFFOLD:` markers). The `.githooks/pre-commit` hook runs it
+for KnowledgeHub commits once `git config core.hooksPath .githooks` is set:
+
+```powershell
+& ./test/KnowledgeHub.Check.ps1
+```
+
 Existing CatalogService source-level regression check:
 
 ```powershell
@@ -296,3 +304,17 @@ could not run. Do not claim full-system success from isolated checks.
 - Leave generated output (`bin/`, `obj/`, `node_modules/`, `dist/`) out of changes.
   Review the final diff and keep this guide aligned when documented paths,
   commands, or architectural boundaries change.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues on `HoangNhi/blocks-platform` (via `gh`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Multi-context: `GLOSSARY-MAP.md` at the root points to each context's `GLOSSARY.md` (KnowledgeHub: `docs/knowledgehub/GLOSSARY.md`). See `docs/agents/domain.md`.

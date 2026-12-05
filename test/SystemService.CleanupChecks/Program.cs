@@ -17,6 +17,7 @@ using Blocks.SystemService.Infrastructure.Validation;
 using Blocks.SystemService.Protos;
 using Blocks.SystemService.Services.Commons.UploadFile;
 using Blocks.SystemService.Services.CoreFeature.Auth;
+using Blocks.SystemService.Services.CoreFeature.ServiceIdentity;
 using Blocks.SystemService.Services.CoreFeature.User;
 using Blocks.SystemService.Services.SystemGrpc;
 using FluentValidation;
@@ -278,7 +279,12 @@ async Task RunRuntimeChecksAsync()
         ["Jwt:Audience"] = "systemservice-cleanup-checks",
         ["Jwt:Expiry"] = "1",
         ["Jwt:ExpireRefreshToken"] = "2",
-        ["GrpcClients:FileService"] = "http://127.0.0.1:1"
+        ["GrpcClients:FileService"] = "http://127.0.0.1:1",
+        ["Jwt:ServiceAudience"] = ServiceIdentityChecks.ServiceAudience,
+        ["ServiceClients:KnowledgeHubWorker:ClientId"] = ServiceIdentityChecks.ClientId,
+        ["ServiceClients:KnowledgeHubWorker:SecretSha256"] = ServiceIdentityChecks.SecretSha256Hex(ServiceIdentityChecks.Secret),
+        ["ServiceClients:KnowledgeHubWorker:Scopes:0"] = "knowledgehub.files.read",
+        ["ServiceClients:KnowledgeHubWorker:Scopes:1"] = "knowledgehub.files.delete"
     }).Build();
 
     await using var app = await StartTestAppAsync(runtimeConfig, http2: false);
@@ -404,6 +410,27 @@ async Task RunRuntimeChecksAsync()
             req.UserIds.Add(Guid.NewGuid().ToString());
             await CallSystemRpcAsync(channel, "GetUsersByIds", req,
                 GetUsersByIdsRequest.Parser, GetUsersByIdsResponse.Parser, accessToken: null);
+        }, Grpc.Core.StatusCode.Unauthenticated);
+
+        // grpc_issue_service_token_is_anonymous (P04 T0): reachable without a user JWT.
+        var issued = await CallSystemRpcAsync(channel, "IssueServiceToken",
+            new IssueServiceTokenRequest { ClientId = ServiceIdentityChecks.ClientId, ClientSecret = ServiceIdentityChecks.Secret },
+            IssueServiceTokenRequest.Parser, IssueServiceTokenResponse.Parser, accessToken: null);
+        Assert(!string.IsNullOrEmpty(issued.AccessToken), "IssueServiceToken anonymous call with valid credentials issues a token");
+
+        await ExpectRpcExceptionAsync(async () =>
+            await CallSystemRpcAsync(channel, "IssueServiceToken",
+                new IssueServiceTokenRequest { ClientId = ServiceIdentityChecks.ClientId, ClientSecret = "wrong" },
+                IssueServiceTokenRequest.Parser, IssueServiceTokenResponse.Parser, accessToken: null),
+            Grpc.Core.StatusCode.Unauthenticated);
+
+        // The service token (internal audience) is not accepted by SystemService's user-only RPCs.
+        await ExpectRpcExceptionAsync(async () =>
+        {
+            var req = new GetUsersByIdsRequest();
+            req.UserIds.Add(Guid.NewGuid().ToString());
+            await CallSystemRpcAsync(channel, "GetUsersByIds", req,
+                GetUsersByIdsRequest.Parser, GetUsersByIdsResponse.Parser, issued.AccessToken);
         }, Grpc.Core.StatusCode.Unauthenticated);
     }
     finally
@@ -2005,10 +2032,10 @@ void RunContractChecks()
     var expectedMethods = new[] {
         "CheckPermission", "GetUsersByIds", "GetUsersByUsernames",
         "SetUsersActived", "GetUsersByIdsPaged", "UpdateUserProfile",
-        "GetActiveUsersExceptRole"
+        "GetActiveUsersExceptRole", "IssueServiceToken"
     }.OrderBy(x => x).ToArray();
 
-    Assert(actualMethods.SequenceEqual(expectedMethods), "only seven retained RPCs");
+    Assert(actualMethods.SequenceEqual(expectedMethods), "seven retained RPCs plus IssueServiceToken");
 
     var removedMessages = new[] {
         "CreateExternalUserRequest", "CreateExternalUserResponse",
@@ -2025,7 +2052,8 @@ void RunContractChecks()
         ["SetUsersActived"] = ("system.SystemProto.SetUsersActived", "system.SetUsersActivedRequest", "system.SetUsersActivedResponse", false, false),
         ["GetUsersByIdsPaged"] = ("system.SystemProto.GetUsersByIdsPaged", "system.GetUsersByIdsPagedRequest", "system.GetUsersByIdsPagedResponse", false, false),
         ["UpdateUserProfile"] = ("system.SystemProto.UpdateUserProfile", "system.UpdateUserProfileRequest", "system.UpdateUserProfileResponse", false, false),
-        ["GetActiveUsersExceptRole"] = ("system.SystemProto.GetActiveUsersExceptRole", "system.GetActiveUsersExceptRoleRequest", "system.GetActiveUsersExceptRoleResponse", false, false)
+        ["GetActiveUsersExceptRole"] = ("system.SystemProto.GetActiveUsersExceptRole", "system.GetActiveUsersExceptRoleRequest", "system.GetActiveUsersExceptRoleResponse", false, false),
+        ["IssueServiceToken"] = ("system.SystemProto.IssueServiceToken", "system.IssueServiceTokenRequest", "system.IssueServiceTokenResponse", false, false)
     };
 
     foreach (var method in service.Methods)
@@ -2120,6 +2148,16 @@ void RunContractChecks()
         ["GetActiveUsersExceptRoleResponse"] = new (string Name, int Number, FieldType Type, bool Repeated, string? MessageType)[]
         {
             ("users", 1, FieldType.Message, true, "system.UserInfo")
+        },
+        ["IssueServiceTokenRequest"] = new[]
+        {
+            ("client_id", 1, FieldType.String, false, (string?)null),
+            ("client_secret", 2, FieldType.String, false, (string?)null)
+        },
+        ["IssueServiceTokenResponse"] = new[]
+        {
+            ("access_token", 1, FieldType.String, false, (string?)null),
+            ("expires_at_unix_seconds", 2, FieldType.Int64, false, (string?)null)
         }
     };
 
@@ -2218,14 +2256,25 @@ void RunContractChecks()
         .Select(m => m.Name)
         .OrderBy(x => x)
         .ToArray();
-    Assert(declaredPublicMethods.SequenceEqual(expectedMethods), "SystemGrpcService has exactly seven declared override methods");
+    Assert(declaredPublicMethods.SequenceEqual(expectedMethods), "SystemGrpcService has exactly eight declared override methods");
 
-    // Constructor: SystemGrpcService(SystemContext context, IUserService userService)
+    // Constructor: SystemGrpcService(SystemContext context, IUserService userService, IServiceTokenIssuer serviceTokenIssuer)
     var ctors = serviceType.GetConstructors(BindingFlags.Public | BindingFlags.Instance);
     Assert(ctors.Length == 1, "SystemGrpcService has exactly one public constructor");
     var ctorParams = ctors[0].GetParameters().Select(p => p.ParameterType).ToArray();
-    var expectedParams = new[] { typeof(SystemContext), typeof(IUserService) };
-    Assert(ctorParams.SequenceEqual(expectedParams), "constructor parameter types match (SystemContext context, IUserService userService)");
+    var expectedParams = new[] { typeof(SystemContext), typeof(IUserService), typeof(IServiceTokenIssuer) };
+    Assert(ctorParams.SequenceEqual(expectedParams), "constructor parameter types match (SystemContext, IUserService, IServiceTokenIssuer)");
+
+    // Only IssueServiceToken is anonymous; the class keeps [Authorize].
+    Assert(serviceType.GetCustomAttributes<Microsoft.AspNetCore.Authorization.AuthorizeAttribute>().Any(),
+        "SystemGrpcService keeps class-level [Authorize]");
+    var anonymousMethods = serviceType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+        .Where(m => m.GetCustomAttributes<Microsoft.AspNetCore.Authorization.AllowAnonymousAttribute>().Any())
+        .Select(m => m.Name)
+        .ToArray();
+    Assert(anonymousMethods.SequenceEqual(new[] { "IssueServiceToken" }), "only IssueServiceToken is [AllowAnonymous]");
+
+    ServiceIdentityChecks.RunContract();
 
     // No ISystemReferenceGuard field
     var instanceFields = serviceType.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);

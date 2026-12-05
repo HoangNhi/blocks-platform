@@ -66,7 +66,7 @@ All the work that makes a Registered Document searchable: text extraction, Chunk
 _Avoid_: Ingestion, indexing, parsing (for the whole work)
 
 **Processing Job**:
-One run of Processing for one Document. A Processing Job can be retried or cancelled.
+One run of Processing for one Document. KnowledgeHub tries a failed Processing Job again a limited number of times by itself. When the Collection Owner retries a failed or cancelled Processing Job, a new Processing Job starts. A Document has at most one active Processing Job. Deleting the Document or its Collection cancels it.
 _Avoid_: Task, worker job
 
 **Ready Document**:

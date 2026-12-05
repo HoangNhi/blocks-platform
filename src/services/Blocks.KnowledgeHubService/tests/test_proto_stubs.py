@@ -3,7 +3,7 @@ import unittest
 
 class TestProtoStubs(unittest.TestCase):
     def test_stub_imports_and_request_structure(self):
-        from knowledgehub.rpc import system_pb2, system_pb2_grpc
+        from knowledgehub.rpc import system_pb2, system_pb2_grpc  # noqa: F401 (import check)
 
         req = system_pb2.CheckPermissionRequest(
             user_id="11111111-1111-1111-1111-111111111111",
