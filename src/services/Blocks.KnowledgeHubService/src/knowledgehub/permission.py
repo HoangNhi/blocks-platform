@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 import grpc
 from fastapi import Depends, HTTPException, Request
 
-from knowledgehub.config import Settings
+from knowledgehub.config import ApiSettings
 from knowledgehub.identity import AuthenticatedUser, get_current_user
 from knowledgehub.rpc import system_pb2, system_pb2_grpc
 
@@ -12,7 +12,7 @@ from knowledgehub.rpc import system_pb2, system_pb2_grpc
 class PermissionClient:
     def __init__(
         self,
-        settings: Settings,
+        settings: ApiSettings,
         channel: grpc.aio.Channel | None = None,
         stub: system_pb2_grpc.SystemProtoStub | None = None,
     ):
@@ -55,7 +55,9 @@ class PermissionClient:
             if code == grpc.StatusCode.UNAUTHENTICATED:
                 raise HTTPException(status_code=401, detail="Xác thực không thành công")
             elif code == grpc.StatusCode.PERMISSION_DENIED:
-                raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập")
+                raise HTTPException(
+                    status_code=403, detail="Bạn không có quyền truy cập"
+                )
             elif code in (
                 grpc.StatusCode.UNAVAILABLE,
                 grpc.StatusCode.DEADLINE_EXCEEDED,

@@ -43,7 +43,6 @@ systemService
 fileService.WithEnvironment("Jwt__ServiceAudience", serviceTokenAudience);
 
 // Background worker: Python module, no HTTP endpoint, no Gateway route.
-// TODO(P04): remove WithExplicitStart() once the Developer adds the knowledgehub.worker module.
 builder.AddPythonModule(
         "knowledgehubworker",
         "../../services/Blocks.KnowledgeHubService",
@@ -57,8 +56,7 @@ builder.AddPythonModule(
     .WithEnvironment("KNOWLEDGEHUB_FILE_GRPC_URL", fileService.GetEndpoint("https"))
     .WithEnvironment("KNOWLEDGEHUB_FILE_GRPC_CA_FILE", knowledgeHubGrpcCaFile)
     .WithEnvironment("KNOWLEDGEHUB_WORKER_CLIENT_ID", "knowledgehub-worker")
-    .WithEnvironment("KNOWLEDGEHUB_WORKER_CLIENT_SECRET", knowledgeHubWorkerClientSecret)
-    .WithExplicitStart();
+    .WithEnvironment("KNOWLEDGEHUB_WORKER_CLIENT_SECRET", knowledgeHubWorkerClientSecret);
 
 var gateway = builder.AddProject<Projects.Blocks_ApiGateway>("ApiGateway")
     .WithReference(systemService)

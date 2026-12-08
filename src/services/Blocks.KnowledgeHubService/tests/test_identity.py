@@ -8,7 +8,7 @@ import jwt
 from fastapi import HTTPException
 from pydantic import SecretStr
 
-from knowledgehub.config import Settings
+from knowledgehub.config import ApiSettings
 from knowledgehub.identity import AuthenticatedUser, verify_jwt_token
 
 
@@ -19,7 +19,7 @@ class TestIdentity(unittest.TestCase):
         fixture_ca = Path(__file__).resolve().parent / "fixtures" / "test_ca.pem"
         self.ca_file.write_text(fixture_ca.read_text(encoding="utf-8"), encoding="utf-8")
         self.secret = "12345678901234567890123456789012"
-        self.settings = Settings(
+        self.settings = ApiSettings(
             _env_file=None,
             jwt_key=SecretStr(self.secret),
             jwt_issuer="BlocksStudio",

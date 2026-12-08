@@ -11,7 +11,7 @@ import jwt
 from pydantic import SecretStr
 from sqlalchemy.exc import OperationalError
 
-from knowledgehub.config import Settings
+from knowledgehub.config import ApiSettings
 from knowledgehub.database import get_db_session
 from knowledgehub.file_service import get_file_service_client
 from knowledgehub.identity import get_settings
@@ -27,7 +27,7 @@ class TestEndpoints(unittest.IsolatedAsyncioTestCase):
         fixture_ca = Path(__file__).resolve().parent / "fixtures" / "test_ca.pem"
         self.ca_file.write_text(fixture_ca.read_text(encoding="utf-8"), encoding="utf-8")
         self.secret = "12345678901234567890123456789012"
-        self.mock_settings = Settings(
+        self.mock_settings = ApiSettings(
             _env_file=None,
             jwt_key=SecretStr(self.secret),
             jwt_issuer="BlocksStudio",

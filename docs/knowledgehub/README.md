@@ -18,7 +18,7 @@ plan is too large for a beginner to understand and verify incrementally.
 | P01 | Python runtime, Gateway, identity | P00 | ACCEPTED |
 | P02 | Collections and React feature frame | P01 | ACCEPTED |
 | P03 | File lifecycle and document repository | P02 | ACCEPTED |
-| P04 | Durable worker and job lifecycle | P03 | OWNER IMPLEMENTING (spec #6, tickets #7–#20; T0 #7, T1 #8 done) |
+| P04 | Durable worker and job lifecycle | P03 | OWNER IMPLEMENTING (spec #6, tickets #7–#20; T0 #7, T1 #8, T2 #9 done) |
 | P05 | Parsing, chunks, source view, keyword search | P04 | NOT STARTED |
 | P06 | Embeddings, vector retrieval, evaluation | P05 | NOT STARTED |
 | P07 | Grounded Ask and citation inspection | P05 | NOT STARTED |

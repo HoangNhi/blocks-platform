@@ -6,7 +6,7 @@ import jwt
 from fastapi import Depends, Header, HTTPException
 from pydantic import BaseModel
 
-from knowledgehub.config import Settings
+from knowledgehub.config import ApiSettings
 
 
 class AuthenticatedUser(BaseModel):
@@ -16,11 +16,11 @@ class AuthenticatedUser(BaseModel):
 
 
 @lru_cache
-def get_settings() -> Settings:
-    return Settings()
+def get_settings() -> ApiSettings:
+    return ApiSettings()
 
 
-def verify_jwt_token(token: str, settings: Settings) -> AuthenticatedUser:
+def verify_jwt_token(token: str, settings: ApiSettings) -> AuthenticatedUser:
     try:
         raw_payload = jwt.decode(token, options={"verify_signature": False})
     except jwt.PyJWTError:
@@ -71,7 +71,7 @@ def verify_jwt_token(token: str, settings: Settings) -> AuthenticatedUser:
 
 async def get_current_user(
     authorization: str | None = Header(default=None),
-    settings: Settings = Depends(get_settings),
+    settings: ApiSettings = Depends(get_settings),
 ) -> AuthenticatedUser:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Xác thực không thành công")

@@ -8,7 +8,7 @@ from uuid import UUID
 import grpc
 from fastapi import HTTPException, Request
 
-from knowledgehub.config import Settings
+from knowledgehub.config import SharedSettings
 from knowledgehub.identity import AuthenticatedUser
 from knowledgehub.rpc import file_pb2, file_pb2_grpc
 
@@ -34,7 +34,7 @@ class FilePreview:
 class FileServiceClient:
     def __init__(
         self,
-        settings: Settings,
+        settings: SharedSettings,
         channel: grpc.aio.Channel | None = None,
         stub: file_pb2_grpc.FileProtoStub | None = None,
     ):

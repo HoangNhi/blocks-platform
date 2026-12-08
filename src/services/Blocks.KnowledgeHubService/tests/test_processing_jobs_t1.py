@@ -19,7 +19,7 @@ import jwt
 from pydantic import SecretStr
 from sqlalchemy.dialects import postgresql
 
-from knowledgehub.config import Settings
+from knowledgehub.config import ApiSettings
 from knowledgehub.database import get_db_session
 from knowledgehub.documents import (
     build_list_documents_query,
@@ -283,7 +283,7 @@ class TestProcessingDto(unittest.TestCase):
 
 
 class TestListEndpointReturnsProcessing(unittest.IsolatedAsyncioTestCase):
-    # Same setup as test_document_endpoints: real Settings, fake permission/DB.
+    # Same setup as test_document_endpoints: real ApiSettings, fake permission/DB.
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         ca_file = Path(self.temp_dir.name) / "ca.pem"
@@ -291,7 +291,7 @@ class TestListEndpointReturnsProcessing(unittest.IsolatedAsyncioTestCase):
         ca_file.write_text(fixture_ca.read_text(encoding="utf-8"), encoding="utf-8")
         self.secret = "12345678901234567890123456789012"
         self.actor = uuid4()
-        self.mock_settings = Settings(
+        self.mock_settings = ApiSettings(
             _env_file=None,
             jwt_key=SecretStr(self.secret),
             jwt_issuer="BlocksStudio",

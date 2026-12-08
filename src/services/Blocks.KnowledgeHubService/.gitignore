@@ -10,3 +10,4 @@ dist/
 *.key
 !tests/fixtures/*.pem
 !tests/fixtures/*.key
+.env.worker

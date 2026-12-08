@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from knowledgehub.config import Settings
+from knowledgehub.config import ApiSettings
 from pydantic import ValidationError
 
 
@@ -32,7 +32,7 @@ class TestConfig(unittest.TestCase):
 
     def test_valid_configuration(self):
         with patch.dict(os.environ, self.valid_env, clear=True):
-            settings = Settings(_env_file=None)
+            settings = ApiSettings(_env_file=None)
             self.assertEqual(
                 settings.jwt_key.get_secret_value(),
                 "12345678901234567890123456789012",
@@ -52,7 +52,7 @@ class TestConfig(unittest.TestCase):
             "KNOWLEDGEHUB_PERMISSION_TIMEOUT_SECONDS": "5.0",
         }
         with patch.dict(os.environ, env_with_timeout, clear=True):
-            settings = Settings(_env_file=None)
+            settings = ApiSettings(_env_file=None)
             self.assertEqual(settings.permission_timeout_seconds, 5.0)
 
     def test_invalid_configuration_rejected(self):
@@ -193,7 +193,7 @@ class TestConfig(unittest.TestCase):
             with self.subTest(case=name):
                 with patch.dict(os.environ, env, clear=True):
                     with self.assertRaises(ValidationError):
-                        Settings(_env_file=None)
+                        ApiSettings(_env_file=None)
 
     def test_ca_file_with_private_key_rejected(self):
         bad_ca = Path(self.temp_dir.name) / "with_key.pem"
@@ -205,7 +205,7 @@ class TestConfig(unittest.TestCase):
         env = {**self.valid_env, "KNOWLEDGEHUB_SYSTEM_GRPC_CA_FILE": str(bad_ca)}
         with patch.dict(os.environ, env, clear=True):
             with self.assertRaises(ValidationError) as ctx:
-                Settings(_env_file=None)
+                ApiSettings(_env_file=None)
             self.assertIn("private keys", str(ctx.exception))
 
     def test_ca_file_with_fake_cert_rejected(self):
@@ -217,7 +217,7 @@ class TestConfig(unittest.TestCase):
         env = {**self.valid_env, "KNOWLEDGEHUB_SYSTEM_GRPC_CA_FILE": str(fake_ca)}
         with patch.dict(os.environ, env, clear=True):
             with self.assertRaises(ValidationError):
-                Settings(_env_file=None)
+                ApiSettings(_env_file=None)
 
     def test_key_length_uses_utf8_bytes(self):
         # 16 2-byte UTF-8 chars = 32 bytes -> pass
@@ -225,7 +225,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(len(key_32_bytes.encode("utf-8")), 32)
         env = {**self.valid_env, "KNOWLEDGEHUB_JWT_KEY": key_32_bytes}
         with patch.dict(os.environ, env, clear=True):
-            settings = Settings(_env_file=None)
+            settings = ApiSettings(_env_file=None)
             self.assertEqual(settings.jwt_key.get_secret_value(), key_32_bytes)
 
         # 31 1-byte chars = 31 bytes -> fail
@@ -233,14 +233,14 @@ class TestConfig(unittest.TestCase):
         env_fail = {**self.valid_env, "KNOWLEDGEHUB_JWT_KEY": key_31_bytes}
         with patch.dict(os.environ, env_fail, clear=True):
             with self.assertRaises(ValidationError):
-                Settings(_env_file=None)
+                ApiSettings(_env_file=None)
 
     def test_invalid_key_diagnostics_hide_input(self):
         synthetic_marker = "SYNTHETIC_WEAK_KEY"
         env = {**self.valid_env, "KNOWLEDGEHUB_JWT_KEY": synthetic_marker}
         with patch.dict(os.environ, env, clear=True):
             try:
-                Settings(_env_file=None)
+                ApiSettings(_env_file=None)
                 self.fail("Expected ValidationError")
             except ValidationError as e:
                 err_str = str(e)
@@ -261,7 +261,7 @@ class TestConfig(unittest.TestCase):
             encoding="utf-8",
         )
         with patch.dict(os.environ, {}, clear=True):
-            settings = Settings(_env_file=fake_env_file)
+            settings = ApiSettings(_env_file=fake_env_file)
             self.assertEqual(
                 settings.jwt_key.get_secret_value(),
                 "dotenv_secret_key_1234567890123456",
@@ -283,7 +283,7 @@ class TestConfig(unittest.TestCase):
         )
         override_env = {"KNOWLEDGEHUB_JWT_KEY": "env_override_secret_1234567890123456"}
         with patch.dict(os.environ, override_env, clear=True):
-            settings = Settings(_env_file=fake_env_file)
+            settings = ApiSettings(_env_file=fake_env_file)
             self.assertEqual(
                 settings.jwt_key.get_secret_value(),
                 "env_override_secret_1234567890123456",
@@ -291,11 +291,11 @@ class TestConfig(unittest.TestCase):
 
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(ValidationError):
-                Settings(_env_file=None)
+                ApiSettings(_env_file=None)
 
     def test_database_url_hides_credentials(self):
         with patch.dict(os.environ, self.valid_env, clear=True):
-            settings = Settings(_env_file=None)
+            settings = ApiSettings(_env_file=None)
             self.assertNotIn("secret", str(settings.database_url))
             self.assertEqual(str(settings.database_url), "**********")
 
