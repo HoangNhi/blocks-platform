@@ -69,6 +69,10 @@ _Avoid_: Ingestion, indexing, parsing (for the whole work)
 One run of Processing for one Document. KnowledgeHub tries a failed Processing Job again a limited number of times by itself. When the Collection Owner retries a failed or cancelled Processing Job, a new Processing Job starts. A Document has at most one active Processing Job. Deleting the Document or its Collection cancels it.
 _Avoid_: Task, worker job
 
+**Worker**:
+The separate KnowledgeHub process that runs Processing Jobs. The API only writes Processing Jobs; the API and the Worker share only the database, so the API keeps working while the Worker is stopped. Aspire starts one Worker; the API never starts one.
+_Avoid_: Outbox, consumer, job runner, background task
+
 **Ready Document**:
 A Registered Document whose Processing is complete, so that it can be searched and cited. A Ready Document does not need a Summary.
 _Avoid_: Processed document, indexed document

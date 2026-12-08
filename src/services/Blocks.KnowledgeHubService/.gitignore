@@ -11,3 +11,5 @@ dist/
 !tests/fixtures/*.pem
 !tests/fixtures/*.key
 .env.worker
+!.env.example
+!.env.worker.example
