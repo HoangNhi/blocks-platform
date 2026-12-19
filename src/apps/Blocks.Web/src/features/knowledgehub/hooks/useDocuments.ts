@@ -21,5 +21,16 @@ export function useDocuments(
       return documentsApi.list(collectionId, params, signal);
     },
     retry: false,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (!data) return false;
+      return data.Data.some(
+        (doc) =>
+          doc.Processing?.State === "QUEUED" ||
+          doc.Processing?.State === "RUNNING",
+      )
+        ? 3000
+        : false;
+    },
   });
 }
