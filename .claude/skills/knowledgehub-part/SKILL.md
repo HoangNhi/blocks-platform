@@ -27,7 +27,7 @@ Run the phases in order in **one unbroken session** from `grill` through `ticket
 | grill | `/mattpocock-skills:grill-with-docs` | Grill on the Part brief's open decisions. Detour to `/mattpocock-skills:research` for unfamiliar technology, and `/mattpocock-skills:prototype` for a state model that is hard to settle on paper. |
 | spec | `/mattpocock-skills:to-spec` | The spec names the Part ID, the requirement IDs it covers, and any scope change against the master design for the Developer to approve. If no issue tracker is configured, the Developer first types `/mattpocock-skills:setup-matt-pocock-skills`. |
 | tickets | `/mattpocock-skills:to-tickets` | Each ticket is a **lesson-sized** slice in the plan shape of master section 9: objective, prerequisite concepts, files and callers to inspect, observable behavior, test/check commands with expected results, common traps, and its **scaffold level** (master 9.1). Hand over only the code that level allows. |
-| build | (the Developer codes) | Per ticket, in order: agree the interface with the Developer; write **red tests** through public boundaries and hand over the scaffold as in "Build: red tests and scaffold" below; the Developer turns them green. Explain concepts and give hints when asked; use `/mattpocock-skills:diagnosing-bugs` for a bug that resists a first look. Done when `test/KnowledgeHub.Check.ps1` passes (lint, tests, typecheck, no `SCAFFOLD:` markers) and the Developer's 2–3 sentence explanation is recorded on the ticket. |
+| build | (the Developer codes) | Per ticket, in order: agree the interface with the Developer; write **red tests** through public boundaries and hand over the scaffold as in "Build: red tests and scaffold" below; the Developer turns them green. Explain concepts and give hints when asked; use `/mattpocock-skills:diagnosing-bugs` for a bug that resists a first look. Done when the ticket is closed as in "Build: close a ticket" below. |
 | review | `/mattpocock-skills:code-review` | Review against the Part's tickets and `AGENTS.md`. Report checks as PASS, FAIL, or NOT RUN. |
 | close | — | Draft `docs/knowledgehub/outcomes/<Part>.md` in the shape of master section 10, then update the Part status in `docs/knowledgehub/README.md`. |
 | learn | `/mattpocock-skills:teach` in the Developer's separate learning workspace | Suggest the concepts from this Part's tickets as lesson topics. |
@@ -38,10 +38,23 @@ Per ticket, after the interface is agreed:
 
 1. Write the red tests. Run each test file that uses signals, subprocesses or event-loop waits under `timeout`, so a stuck test fails instead of hanging the session.
 2. Prove every test is *red* for the right reason: run the suite against the bare scaffold and read each failure. A test that passes against the bare scaffold checks nothing yet; tighten it or name it to the Developer.
-3. Prove every **common trap** in the ticket is caught: write a throwaway reference in the scratchpad (never in the repo), put that one trap into it, and confirm a test goes *red* with a message that names the trap. Run Python from the service root with `uv run` and point `PYTHONPATH` at the scratch copy; running from inside `src/knowledgehub/` lets `collections.py` shadow the standard library.
+3. Prove every **common trap** in the ticket is caught: write a throwaway reference in the scratchpad (never in the repo), put that one trap into it, and confirm a test goes *red* with a message that names the trap. Run Python from the service root with `uv run` and point `PYTHONPATH` at the scratch copy; running from inside `src/knowledgehub/` lets `collections.py` shadow the standard library. Give each trap variant its own new scratch folder with a full copy of `src/knowledgehub`, so no folder is reused or deleted.
 4. Write each `SCAFFOLD:` hint so the Developer can act without asking: name the existing code to copy ("same shape as `validate_non_empty`") and the one detail that is easy to miss ("a `SecretStr` needs `get_secret_value()`; a validator for several fields receives each field's own type"). Add or edit `SCAFFOLD:` lines with the Edit tool; shell regex edits miss CRLF files.
+5. Hand over by level: level 1 code goes in the chat reply, ready to type, with the file path, one line to break and restore, and 2–3 why-questions; levels 2–3 go into the product files as `SCAFFOLD:` lines or signatures.
 
 Done when every test fails for the right reason, every listed trap turns a test red, and the scaffold is handed over.
+
+## Build: close a ticket
+
+After the Developer reports green:
+
+1. Ask the why-questions one at a time. Correct a wrong mechanism with a hint and a test to break, and let the Developer answer again.
+2. Ask for the 2–3 sentence explanation in three parts: *what and why*, *how it runs*, *what happens on failure*. Review it against the code; the text stays in the Developer's words (fix spelling only). Show the final text and post it as a ticket comment only after the Developer approves it.
+3. Run `test/KnowledgeHub.Check.ps1` yourself and read the result.
+4. Add the ticket to the Part's row in `docs/knowledgehub/README.md` and stage the ticket's files for the Developer's commit.
+5. Close the issue after the Developer's commit.
+
+Done when the comment is posted, the check is PASSED, the commit exists, and the issue is closed.
 
 Hard guardrail: `/implement` and `/implement-spec` write product code, so they are outside this flow. The agent writes tests; the Developer writes product code. When the Developer asks the agent to write product code, first ask whether that change is a lesson they want to write, then edit only that one change.
 

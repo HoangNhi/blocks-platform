@@ -18,7 +18,7 @@ plan is too large for a beginner to understand and verify incrementally.
 | P01 | Python runtime, Gateway, identity | P00 | ACCEPTED |
 | P02 | Collections and React feature frame | P01 | ACCEPTED |
 | P03 | File lifecycle and document repository | P02 | ACCEPTED |
-| P04 | Durable worker and job lifecycle | P03 | OWNER IMPLEMENTING (spec #6, tickets #7–#20; T0 #7, T1 #8, T2 #9, T3 #10 done) |
+| P04 | Durable worker and job lifecycle | P03 | OWNER IMPLEMENTING (spec #6, tickets #7–#20; T0 #7, T1 #8, T2 #9, T3 #10, T4 #11 done) |
 | P05 | Parsing, chunks, source view, keyword search | P04 | NOT STARTED |
 | P06 | Embeddings, vector retrieval, evaluation | P05 | NOT STARTED |
 | P07 | Grounded Ask and citation inspection | P05 | NOT STARTED |
@@ -29,7 +29,8 @@ plan is too large for a beginner to understand and verify incrementally.
 | P12 | Mockup parity and final local acceptance | P02-P11 | NOT STARTED |
 
 Specs and tickets are GitHub issues on `HoangNhi/blocks-platform`: read one with
-`gh issue view <n>` (add `--web` for the browser). Each red-test file names its
+the command in `docs/agents/issue-tracker.md`, or `gh issue view <n> --web` in
+the browser. Each red-test file names its
 ticket in its first line. Check a ticket with `test/KnowledgeHub.Check.ps1`.
 
 Recommended learning order is table order. P07 can start on keyword retrieval
