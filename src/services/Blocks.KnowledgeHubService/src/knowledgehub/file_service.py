@@ -221,6 +221,19 @@ class FileServiceClient:
             content_type=response.content_type or "application/octet-stream",
         )
 
+    async def read_original(self, token: str, storage_key: str) -> bytes:
+        """Worker read of an Original File with the service token (P04 T5)."""
+        request = file_pb2.PreviewFileRequest(file_url=storage_key)
+
+        async with self.__download_semaphore:
+            response = await self.stub.PreviewFile(
+                request,
+                metadata=(("x-service-authorization", "Bearer " + token),),
+                timeout=self.settings.file_download_timeout_seconds,
+            )
+
+        return bytes(response.file_content)
+
     async def delete_file(self, user: AuthenticatedUser, storage_key: str) -> bool:
         request = file_pb2.DeleteDataRequest(file_paths=[storage_key])
 

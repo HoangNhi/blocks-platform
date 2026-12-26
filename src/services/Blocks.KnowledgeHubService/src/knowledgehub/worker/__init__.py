@@ -11,20 +11,26 @@ import os
 import signal
 import socket
 from collections.abc import Awaitable, Callable
+from urllib.parse import urlparse
 
+import grpc
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from knowledgehub.config import WorkerSettings
 from knowledgehub.database import create_db_engine, create_session_factory
-from knowledgehub.worker.jobs import ClaimedJob, claim_job, release_job
+from knowledgehub.file_service import FileServiceClient
+from knowledgehub.rpc import system_pb2_grpc
+from knowledgehub.worker.jobs import ClaimedJob, Outcome, claim_job, release_job
+from knowledgehub.worker.service_token import ServiceTokenProvider, WorkerError
+from knowledgehub.worker.verify_source import create_verify_source
 
 logger = logging.getLogger("knowledgehub.worker")
 
 # One iteration of work: True = handled a job (poll again at once), False = idle.
 Tick = Callable[[], Awaitable[bool]]
 
-Work = Callable[[ClaimedJob], Awaitable[None]]
+Work = Callable[[ClaimedJob], Awaitable[Outcome | None]]
 
 # Why two signals: SIGINT is Ctrl+C in a terminal. On Windows, Aspire stops a
 # Python process with CTRL_BREAK, which Python sees as SIGBREAK. SIGBREAK
@@ -95,8 +101,22 @@ def create_tick(
         logger.info(
             "KnowledgeHub worker working on job %s (attempt %d)", job.id, job.attempt
         )
-        await work(job)
-        if stop.is_set():
+
+        outcome = None
+        try:
+            outcome = await work(job)
+        except WorkerError as exc:
+            # T7 turns this into a fenced QUEUED/FAILED write. Until then: log only.
+            logger.warning("KnowledgeHub worker job %s failed: %s", job.id, exc.code)
+        except Exception as exc:
+            # Why the type only: an exeception message can hold paths or SQL.
+            logger.warning(
+                "KnowledgeHub worker job %s failed: %s", job.id, type(exc).__name__
+            )
+
+        # Why `outcome is None`: a job that reached a final state has no lease
+        # left to release; releasing it would only log a false "lost lease"
+        if stop.is_set() and outcome is None:
             released = await release_job(session_factory, job)
             if not released:
                 logger.warning(
@@ -114,10 +134,21 @@ async def _run(settings: WorkerSettings) -> None:
 
     lease_owner = f"{socket.gethostname()}:{os.getpid()}"[:100]
 
-    async def hold(job):
-        await stop.wait()
+    # Channel tới SystemService: cùng cách với FileServiceClient.__init__
+    parsed = urlparse(settings.system_grpc_url)
+    credentials = grpc.ssl_channel_credentials(
+        root_certificates=settings.system_grpc_ca_file.read_bytes()
+    )
+    system_channel = grpc.aio.secure_channel(
+        f"{parsed.hostname}:{parsed.port}", credentials
+    )
+    token_provider = ServiceTokenProvider(
+        settings, system_pb2_grpc.SystemProtoStub(system_channel)
+    )
+    file_client = FileServiceClient(settings)
+    work = create_verify_source(session_factory, file_client, token_provider)
 
-    create_tick_func = create_tick(session_factory, settings, lease_owner, stop, hold)
+    create_tick_func = create_tick(session_factory, settings, lease_owner, stop, work)
     restore = install_stop_handlers(asyncio.get_running_loop(), stop)
     logger.info(
         "KnowledgeHub worker started (poll every %.1f s)",
@@ -129,6 +160,8 @@ async def _run(settings: WorkerSettings) -> None:
         # Why finally: the stop log and handler cleanup must run even if a
         # tick raises. Without a SIGBREAK handler, Aspire's stop would end
         # Python immediately and no finally block would run at all.
+        await system_channel.close()
+        await file_client.close()
         await engine.dispose()
         restore()
         logger.info("KnowledgeHub worker stopped")
